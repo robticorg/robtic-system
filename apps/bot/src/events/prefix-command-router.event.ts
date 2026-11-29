@@ -6,6 +6,7 @@ import { ServerConfigRepository, PunishConfigRepository } from "@database/reposi
 import { parsePrefixCommand, runPrefixShortcut } from "../utils/prefix";
 import { getUserLang, t } from "../utils/lang";
 import { isCompetitionCommand } from "@bot/features/competition/lib/main-bot-guard"; // TEMP competition bot
+import { aiQuestionOf } from "@bot/features/ai/question";
 
 const PUNISH_SHORTCUT_COMMANDS = new Set(["jail", "mute", "warn"]);
 
@@ -46,6 +47,9 @@ export default {
         const prefix = (await ServerConfigRepository.getPrefix(message.guild.id)) ?? DEFAULT_PREFIX;
         const parsed = parsePrefixCommand(message, prefix);
         if (!parsed) return;
+
+        // A Robtic AI question (its prefix can start like a command: `?ask` with commands on `?`) is the AI's alone.
+        if (await aiQuestionOf(message)) return;
 
         const { commandName, argString } = parsed;
         if (isCompetitionCommand(message.guild.id, commandName)) return; // TEMP: the competition bot answers these
