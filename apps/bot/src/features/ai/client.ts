@@ -5,9 +5,9 @@
  */
 
 export type AiAnswer =
-    | { ok: true; text: string; left: number }
+    | { ok: true; text: string; left: number; usageId: string }
     | { ok: false; code: "off" | "role" | "limit" | "blocked" | "busy"; text: string; moreAt?: string | null };
-export interface AiCheck { ok: boolean; code?: "off" | "role" | "limit"; left: number; moreAt: string | null }
+export interface AiCheck { ok: boolean; code?: "off" | "role" | "limit"; blocked?: "day" | "burst"; left: number; moreAt: string | null }
 
 export interface AskBody {
     guildId: string;
@@ -44,4 +44,6 @@ export const aiClient = {
     check: (b: Pick<AskBody, "guildId" | "userId" | "roleIds">) => post<AiCheck>("/check", b, 8_000),
     /** The answer: up to a minute (tool rounds and failover). */
     ask: (b: AskBody) => post<AiAnswer>("", b, 60_000),
+    /** The answer couldn't be posted: it's free, and it leaves the member's thread. */
+    undelivered: (usageId: string) => post<{ ok: boolean }>("/undelivered", { usageId }, 8_000),
 };

@@ -37,7 +37,13 @@ export function aiTrigger(m: TriggerMessage, s: AiDiscordSettings, commandPrefix
     const text = m.content.trim();
     const q = (v: string) => (v.trim() ? { question: v.trim() } : null);
 
-    if (s.prefix && text.startsWith(s.prefix)) return q(text.slice(s.prefix.length));
+    // A prefix that ends in a letter or digit ("ai", "?a") must be followed by a space, so "airplane" and "?avatar"
+    // aren't questions; one ending in punctuation ("?ask?" or "!!") needs nothing after it.
+    if (s.prefix && text.startsWith(s.prefix)) {
+        const rest = text.slice(s.prefix.length);
+        const wordEnd = /[\p{L}\p{N}]$/u.test(s.prefix);
+        if (!wordEnd || rest === "" || /^\s/.test(rest)) return q(rest);
+    }
 
     const mention = new RegExp(`<@!?${m.botId}>`, "g");
     if (s.mention && m.mentionsBot && mention.test(text)) return q(text.replace(mention, " "));

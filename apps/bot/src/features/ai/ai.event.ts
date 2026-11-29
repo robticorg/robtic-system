@@ -4,7 +4,7 @@ import { Logger } from "@logger";
 import { L } from "@utils";
 import { aiClient } from "./client";
 import { aiQuestionOf } from "./question";
-import { answerPayload, leftLine, noticePayload, thinkingPayload } from "./reply";
+import { answerPayload, limitLine, noticePayload, thinkingPayload } from "./reply";
 
 /**
  * Robtic AI in Discord: check (no reply when it's off or the member can't ask) → "Thinking…" → the answer edited in,
@@ -30,7 +30,7 @@ async function onMessage(message: Message): Promise<void> {
         if ((toldUntil.get(who) ?? 0) > now) return;
         toldUntil.set(who, check.moreAt ? Date.parse(check.moreAt) : now + 10 * 60_000);
         if (toldUntil.size > 20_000) for (const [k, v] of toldUntil) if (v <= now) toldUntil.delete(k);
-        await message.reply({ ...noticePayload(leftLine(0, check.moreAt)), allowedMentions: { parse: [], repliedUser: false } });
+        await message.reply({ ...noticePayload(limitLine(check)), allowedMentions: { parse: [], repliedUser: false } });
         return;
     }
 
@@ -49,7 +49,11 @@ async function onMessage(message: Message): Promise<void> {
         return null;
     });
     const payload = a?.ok ? answerPayload(a.text, a.left, message.guildId) : noticePayload(a?.text ?? L("Robtic AI is busy. Try again in a minute.", "ذكاء Robtic مشغول. حاول بعد دقيقة."));
-    await thinking.edit(payload);
+    await thinking.edit(payload).catch(async (e: Error) => {
+        // Deleted, or no permission any more: the member never saw it, so it doesn't count.
+        if (a?.ok) await aiClient.undelivered(a.usageId).catch(() => null);
+        throw e;
+    });
 }
 
 export default [

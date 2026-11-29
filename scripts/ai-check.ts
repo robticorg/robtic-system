@@ -4,7 +4,7 @@
  */
 import "./_english";
 import { aiTrigger, cutForDiscord, type AiDiscordSettings, type TriggerMessage } from "../apps/bot/src/features/ai/trigger";
-import { answerPayload, thinkingPayload, noticePayload } from "../apps/bot/src/features/ai/reply";
+import { answerPayload, thinkingPayload, noticePayload, limitLine, safeForDiscord } from "../apps/bot/src/features/ai/reply";
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -41,6 +41,21 @@ check("a notice can't ping", JSON.stringify(noticePayload("x").allowedMentions) 
 const row = (answer.components?.[0] as { components: Array<{ data: Record<string, unknown> }> } | undefined)?.components ?? [];
 check("the answer has the answers-left button and the FAQ link", row.length === 2 && row[0]!.data.custom_id === "ai_left_666666666666666666" && row[1]!.data.url === "https://robtic.org/support");
 check("the button says how many are left", String(row[0]?.data.label ?? "").includes("12"));
+
+// Review fixes
+const word: AiDiscordSettings = { ...s, prefix: "ai" };
+check("a word prefix needs a space after it: airplane is not a question", aiTrigger(msg({ content: "airplane mode?" }), word, "?") === null);
+check("a word prefix with a space asks", aiTrigger(msg({ content: "ai how many joined" }), word, "?")?.question === "how many joined");
+check("a prefix ending in punctuation needs no space", aiTrigger(msg({ content: "!!how" }), { ...s, prefix: "!!" }, "?")?.question === "how");
+check("?a doesn't take ?avatar", aiTrigger(msg({ content: "?avatar" }), { ...s, prefix: "?a" }, "!") === null);
+const safe = safeForDiscord("[Claim Nitro](https://phish.example/x) and [Docs](https://docs.robtic.org/a) see https://evil.example/y @everyone @here");
+check("a masked off-site link becomes plain text", !safe.includes("](https://phish.example") && safe.includes("Claim Nitro"), safe);
+check("a robtic.org link stays a link", safe.includes("[Docs](https://docs.robtic.org/a)"), safe);
+check("a bare off-site link can't embed", safe.includes("<https://evil.example/y>"), safe);
+check("@everyone and @here are broken", !/@everyone|@here/.test(safe), safe);
+check("the answer payload uses the safe text", !String(answerPayload("[x](https://phish.example)", 1, "1").content).includes("](https://phish"));
+check("a burst limit says slow down, not \"no answers left\"", /slow/i.test(limitLine({ blocked: "burst", left: 17, moreAt: new Date(Date.now() + 360_000).toISOString() })));
+check("a day limit says none left", /no answers left/i.test(limitLine({ blocked: "day", left: 0, moreAt: null })));
 
 if (failures) { console.log(`\n${failures} check(s) failed.`); process.exit(1); }
 console.log("\nAll AI checks passed.");
