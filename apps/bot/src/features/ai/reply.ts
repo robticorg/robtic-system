@@ -1,6 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type MessageEditOptions, type MessageReplyOptions } from "discord.js";
 import { L } from "@utils";
-import { cutForDiscord } from "./trigger";
+import { cutForDiscord, type AiMode } from "./trigger";
 
 /**
  * What Robtic AI sends in Discord. Every payload sets allowedMentions so an answer (the model's words) can never ping
@@ -8,7 +8,7 @@ import { cutForDiscord } from "./trigger";
  */
 
 export const AI_FAQ_URL = "https://robtic.org/support";
-export const aiLeftId = (guildId: string) => `ai_left_${guildId}`;
+export const aiLeftId = (mode: AiMode, guildId: string) => `ai_left_${mode}_${guildId}`;
 
 export function thinkingPayload(): MessageReplyOptions {
     return { content: L("🤔 Thinking…", "🤔 يفكّر…"), allowedMentions: { parse: [], repliedUser: false } };
@@ -37,19 +37,36 @@ export function safeForDiscord(text: string): string {
         .replace(/@(everyone|here)/gi, "@​$1");
 }
 
-/** The line for a member over a limit: "slow down" for a burst, "none left today" for the day. */
-export function limitLine(c: { blocked?: "day" | "burst"; left: number; moreAt: string | null }): string {
-    if (c.blocked === "burst" && c.left > 0) {
-        const when = c.moreAt ? `<t:${Math.floor(Date.parse(c.moreAt) / 1000)}:R>` : null;
+const relative = (moreAt: string | null) => (moreAt ? `<t:${Math.floor(Date.parse(moreAt) / 1000)}:R>` : null);
+
+/**
+ * The line for someone over a limit. Fun (per member): "slow down" for a burst, "none left today" for the day.
+ * Agent (the whole server shares one allowance): the server's day or week is used up, or it's busy with a burst.
+ */
+export function limitLine(c: { blocked?: "day" | "week" | "burst"; left?: number; moreAt: string | null }, mode: AiMode = "fun"): string {
+    const when = relative(c.moreAt);
+    if (mode === "agent") {
+        if (c.blocked === "burst") return when ? L(`The agent is busy with a lot of questions. Try again ${when}.`, `الوكيل مشغول بأسئلة كثيرة. حاول مرة أخرى ${when}.`) : L("The agent is busy with a lot of questions. Try again in a few minutes.", "الوكيل مشغول بأسئلة كثيرة. حاول بعد بضع دقائق.");
+        const week = c.blocked === "week";
+        if (when) return week ? L(`This server has used this week’s Robtic AI allowance. More ${when}.`, `استخدم هذا السيرفر حصة ذكاء Robtic لهذا الأسبوع. المزيد ${when}.`) : L(`This server has used today’s Robtic AI allowance. More ${when}.`, `استخدم هذا السيرفر حصة ذكاء Robtic لليوم. المزيد ${when}.`);
+        return week ? L("This server has used this week’s Robtic AI allowance.", "استخدم هذا السيرفر حصة ذكاء Robtic لهذا الأسبوع.") : L("This server has used today’s Robtic AI allowance.", "استخدم هذا السيرفر حصة ذكاء Robtic لليوم.");
+    }
+    if (c.blocked === "burst" && (c.left ?? 0) > 0) {
         return when ? L(`Slow down a little: try again ${when}.`, `تمهّل قليلًا: حاول مرة أخرى ${when}.`) : L("Slow down a little: try again in a few minutes.", "تمهّل قليلًا: حاول بعد بضع دقائق.");
     }
     return leftLine(0, c.moreAt);
 }
 
-/** The finished answer, with the answers-left button and the FAQ link. */
-export function answerPayload(text: string, left: number, guildId: string): MessageEditOptions {
+/**
+ * The finished answer, with a usage button and the FAQ link. Fun: the member's answers left today. Agent: how much
+ * of the server's shared allowance is used today (no per-person limit).
+ */
+export function answerPayload(text: string, guildId: string, u: { mode: AiMode; left?: number; usedPct?: number }): MessageEditOptions {
+    const label = u.mode === "fun"
+        ? L(`💬 ${u.left ?? 0} answers left today`, `💬 متبقي ${u.left ?? 0} إجابة اليوم`)
+        : L(`📊 Server: ${u.usedPct ?? 0}% of today used`, `📊 السيرفر: استُخدم ${u.usedPct ?? 0}% من اليوم`);
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder().setCustomId(aiLeftId(guildId)).setStyle(ButtonStyle.Secondary).setLabel(L(`💬 ${left} answers left today`, `💬 متبقي ${left} إجابة اليوم`)),
+        new ButtonBuilder().setCustomId(aiLeftId(u.mode, guildId)).setStyle(ButtonStyle.Secondary).setLabel(label),
         new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(AI_FAQ_URL).setLabel(L("❓ FAQ", "❓ الأسئلة الشائعة")),
     );
     return { content: cutForDiscord(safeForDiscord(text)), components: [row], allowedMentions: { parse: [] } };
@@ -65,4 +82,9 @@ export function leftLine(left: number, moreAt: string | null): string {
     const when = moreAt ? `<t:${Math.floor(Date.parse(moreAt) / 1000)}:t>` : null;
     if (left === 0) return when ? L(`No answers left today. More at ${when}.`, `لا إجابات متبقية اليوم. المزيد عند ${when}.`) : L("No answers left today.", "لا إجابات متبقية اليوم.");
     return when ? L(`${left} answers left today. More at ${when}.`, `متبقي ${left} إجابة اليوم. المزيد عند ${when}.`) : L(`${left} answers left today.`, `متبقي ${left} إجابة اليوم.`);
+}
+
+/** The agent's usage button, privately: how much of the server's shared day is used. */
+export function serverUsageLine(usedPct: number): string {
+    return L(`This server has used ${usedPct}% of today’s Robtic AI allowance. Everyone with an agent role shares it.`, `استخدم هذا السيرفر ${usedPct}% من حصة ذكاء Robtic لليوم. يتشاركها كل من لديه رتبة الوكيل.`);
 }

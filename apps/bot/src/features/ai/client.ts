@@ -1,3 +1,5 @@
+import type { AiMode } from "./trigger";
+
 /**
  * Calls Robtic AI in the dashboard backend (robtic-discord apps/backend/main/src/ai/discord.ts) with the shared key.
  * Settings from the Vault: RobticAiUrl (https://robtic.org/discord/api/main) and RobticAiKey. Without them every call
@@ -5,11 +7,13 @@
  */
 
 export type AiAnswer =
-    | { ok: true; text: string; left: number; usageId: string }
+    /** Fun: `left` = the member's answers left today. Agent: `usedPct` = the server's day used. */
+    | { ok: true; mode: AiMode; text: string; usageId: string; left?: number; usedPct?: number }
     | { ok: false; code: "off" | "role" | "limit" | "blocked" | "busy"; text: string; moreAt?: string | null };
-export interface AiCheck { ok: boolean; code?: "off" | "role" | "limit"; blocked?: "day" | "burst"; left: number; moreAt: string | null }
+export interface AiCheck { ok: boolean; code?: "off" | "role" | "limit"; blocked?: "day" | "week" | "burst"; left?: number; usedPct?: number; moreAt: string | null }
 
 export interface AskBody {
+    mode: AiMode;
     guildId: string;
     guildName: string;
     channelId: string;
@@ -40,9 +44,9 @@ async function post<T>(path: string, body: unknown, timeoutMs: number): Promise<
 
 export const aiClient = {
     configured: () => config() !== null,
-    /** May this member ask now (no AI call). */
-    check: (b: Pick<AskBody, "guildId" | "userId" | "roleIds">) => post<AiCheck>("/check", b, 8_000),
-    /** The answer: up to a minute (tool rounds and failover). */
+    /** May this member ask now, in this mode (no AI call). */
+    check: (b: Pick<AskBody, "mode" | "guildId" | "userId" | "roleIds">) => post<AiCheck>("/check", b, 8_000),
+    /** The answer: up to a minute (the backend gives up at 50 s). */
     ask: (b: AskBody) => post<AiAnswer>("", b, 60_000),
     /** The answer couldn't be posted: it's free, and it leaves the member's thread. */
     undelivered: (usageId: string) => post<{ ok: boolean }>("/undelivered", { usageId }, 8_000),

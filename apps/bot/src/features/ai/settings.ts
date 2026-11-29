@@ -10,6 +10,21 @@ import type { AiDiscordSettings } from "./trigger";
  */
 
 const TTL_MS = 15_000;
+const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+/** The chatbot's settings, over the defaults. */
+function funOf(v: unknown): AiDiscordSettings["fun"] {
+    const f = (v ?? {}) as Record<string, unknown>;
+    return {
+        enabled: f.enabled === true,
+        channelId: typeof f.channelId === "string" && f.channelId ? f.channelId : null,
+        roleIds: strs(f.roleIds),
+        perMemberDay: typeof f.perMemberDay === "number" ? f.perMemberDay : 20,
+        name: typeof f.name === "string" && f.name.trim() ? f.name : "Robo",
+        personality: typeof f.personality === "string" ? f.personality : "",
+    };
+}
+
 let open: { at: number; ids: Set<string> } | null = null;
 const cache = new Map<string, { at: number; s: AiDiscordSettings | null }>();
 
@@ -36,9 +51,9 @@ export async function aiSettingsFor(guildId: string): Promise<AiDiscordSettings 
                     channelId: typeof d.channelId === "string" && d.channelId ? d.channelId : null,
                     prefix: typeof d.prefix === "string" ? d.prefix : "",
                     mention: d.mention !== false,
-                    roleIds: Array.isArray(d.roleIds) ? d.roleIds.filter((x: unknown): x is string => typeof x === "string") : [],
-                    perMemberDay: typeof d.perMemberDay === "number" ? d.perMemberDay : 20,
+                    roleIds: strs(d.roleIds),
                     instructions: typeof d.instructions === "string" ? d.instructions : "",
+                    fun: funOf(d.fun),
                 };
             }
         }

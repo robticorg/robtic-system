@@ -14,7 +14,8 @@ const check = (name: string, ok: boolean, detail = "") => {
 
 const BOT = "111111111111111111";
 const AI_CH = "222222222222222222";
-const s: AiDiscordSettings = { enabled: true, channelId: AI_CH, prefix: "?ask", mention: true, roleIds: ["333333333333333333"], perMemberDay: 20, instructions: "" };
+const FUN_CH = "777777777777777777";
+const s: AiDiscordSettings = { enabled: true, channelId: AI_CH, prefix: "?ask", mention: true, roleIds: ["333333333333333333"], instructions: "", fun: { enabled: true, channelId: FUN_CH, roleIds: ["888888888888888888"], perMemberDay: 20, name: "Robo", personality: "" } };
 const msg = (over: Partial<TriggerMessage>): TriggerMessage => ({ content: "hello", authorBot: false, webhookId: null, channelId: "999999999999999999", parentId: null, mentionsBot: false, botId: BOT, ...over });
 
 check("a message in the AI channel is a question", aiTrigger(msg({ channelId: AI_CH, content: "how many joined?" }), s, "?")?.question === "how many joined?");
@@ -34,12 +35,12 @@ const long = cutForDiscord("x".repeat(2500));
 check("long answers are cut to 1,900 with …", long.length <= 1900 && long.endsWith("…"), String(long.length));
 check("short answers stay as they are", cutForDiscord("short") === "short");
 
-const answer = answerPayload("hi @everyone <@&1>", 12, "666666666666666666");
+const answer = answerPayload("hi @everyone <@&1>", "666666666666666666", { mode: "fun", left: 12 });
 check("the answer can never ping", JSON.stringify(answer.allowedMentions) === JSON.stringify({ parse: [] }));
 check("Thinking… can't ping either", JSON.stringify(thinkingPayload().allowedMentions) === JSON.stringify({ parse: [], repliedUser: false }));
 check("a notice can't ping", JSON.stringify(noticePayload("x").allowedMentions) === JSON.stringify({ parse: [] }));
 const row = (answer.components?.[0] as { components: Array<{ data: Record<string, unknown> }> } | undefined)?.components ?? [];
-check("the answer has the answers-left button and the FAQ link", row.length === 2 && row[0]!.data.custom_id === "ai_left_666666666666666666" && row[1]!.data.url === "https://robtic.org/support");
+check("the answer has the answers-left button and the FAQ link", row.length === 2 && row[0]!.data.custom_id === "ai_left_fun_666666666666666666" && row[1]!.data.url === "https://robtic.org/support");
 check("the button says how many are left", String(row[0]?.data.label ?? "").includes("12"));
 
 // Review fixes
@@ -53,9 +54,21 @@ check("a masked off-site link becomes plain text", !safe.includes("](https://phi
 check("a robtic.org link stays a link", safe.includes("[Docs](https://docs.robtic.org/a)"), safe);
 check("a bare off-site link can't embed", safe.includes("<https://evil.example/y>"), safe);
 check("@everyone and @here are broken", !/@everyone|@here/.test(safe), safe);
-check("the answer payload uses the safe text", !String(answerPayload("[x](https://phish.example)", 1, "1").content).includes("](https://phish"));
+check("the answer payload uses the safe text", !String(answerPayload("[x](https://phish.example)", "1", { mode: "agent", usedPct: 5 }).content).includes("](https://phish"));
 check("a burst limit says slow down, not \"no answers left\"", /slow/i.test(limitLine({ blocked: "burst", left: 17, moreAt: new Date(Date.now() + 360_000).toISOString() })));
 check("a day limit says none left", /no answers left/i.test(limitLine({ blocked: "day", left: 0, moreAt: null })));
+
+// Two modes: the agent and the fun chatbot
+check("a message in the agent channel is for the agent", aiTrigger(msg({ channelId: AI_CH, content: "stats?" }), s, "?")?.mode === "agent");
+check("a message in the chatbot channel is for the chatbot", aiTrigger(msg({ channelId: FUN_CH, content: "tell me a joke" }), s, "?")?.mode === "fun");
+check("a mention in the chatbot channel goes to the chatbot", aiTrigger(msg({ channelId: FUN_CH, content: `<@${BOT}> hi`, mentionsBot: true }), s, "?")?.mode === "fun");
+check("a mention elsewhere goes to the agent", aiTrigger(msg({ content: `<@${BOT}> hi`, mentionsBot: true }), s, "?")?.mode === "agent");
+check("a command in the chatbot channel stays a command", aiTrigger(msg({ channelId: FUN_CH, content: "?points" }), s, "?") === null);
+check("chatbot off: its channel is quiet", aiTrigger(msg({ channelId: FUN_CH, content: "hey" }), { ...s, fun: { ...s.fun, enabled: false } }, "?") === null);
+const agentAnswer = answerPayload("ok", "666666666666666666", { mode: "agent", usedPct: 23 });
+const agentRow = (agentAnswer.components?.[0] as { components: Array<{ data: Record<string, unknown> }> } | undefined)?.components ?? [];
+check("the agent's button shows the server's share used", agentRow[0]?.data.custom_id === "ai_left_agent_666666666666666666" && String(agentRow[0]?.data.label).includes("23%"));
+check("an agent limit talks about the server, not the person", /server/i.test(limitLine({ blocked: "day", moreAt: null }, "agent")));
 
 if (failures) { console.log(`\n${failures} check(s) failed.`); process.exit(1); }
 console.log("\nAll AI checks passed.");
