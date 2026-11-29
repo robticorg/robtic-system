@@ -1,0 +1,46 @@
+/**
+ * Robtic AI in Discord: which messages are questions, how long answers get, and that a reply can never ping.
+ * No Discord and no database: the pure parts only.
+ */
+import "./_english";
+import { aiTrigger, cutForDiscord, type AiDiscordSettings, type TriggerMessage } from "../apps/bot/src/features/ai/trigger";
+import { answerPayload, thinkingPayload, noticePayload } from "../apps/bot/src/features/ai/reply";
+
+let failures = 0;
+const check = (name: string, ok: boolean, detail = "") => {
+    console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
+    if (!ok) failures++;
+};
+
+const BOT = "111111111111111111";
+const AI_CH = "222222222222222222";
+const s: AiDiscordSettings = { enabled: true, channelId: AI_CH, prefix: "?ask", mention: true, roleIds: ["333333333333333333"], perMemberDay: 20, instructions: "" };
+const msg = (over: Partial<TriggerMessage>): TriggerMessage => ({ content: "hello", authorBot: false, webhookId: null, channelId: "999999999999999999", parentId: null, mentionsBot: false, botId: BOT, ...over });
+
+check("a message in the AI channel is a question", aiTrigger(msg({ channelId: AI_CH, content: "how many joined?" }), s, "?")?.question === "how many joined?");
+check("a thread in the AI channel counts", aiTrigger(msg({ channelId: "444444444444444444", parentId: AI_CH, content: "hi there" }), s, "?")?.question === "hi there");
+check("a command in the AI channel is left to commands", aiTrigger(msg({ channelId: AI_CH, content: "?points" }), s, "?") === null);
+check("the AI prefix wins over the command prefix", aiTrigger(msg({ content: "?ask what is automod" }), s, "?")?.question === "what is automod");
+check("an empty prefix question is ignored", aiTrigger(msg({ content: "?ask   " }), s, "?") === null);
+check("a mention asks, and the mention is removed", aiTrigger(msg({ content: `<@${BOT}> who is top?`, mentionsBot: true }), s, "?")?.question === "who is top?");
+check("a nickname mention is removed too", aiTrigger(msg({ content: `<@!${BOT}>   help`, mentionsBot: true }), s, "?")?.question === "help");
+check("mentions off: a mention is ignored", aiTrigger(msg({ content: `<@${BOT}> hi`, mentionsBot: true }), { ...s, mention: false }, "?") === null);
+check("a bot author is ignored", aiTrigger(msg({ channelId: AI_CH, authorBot: true }), s, "?") === null);
+check("a webhook is ignored", aiTrigger(msg({ channelId: AI_CH, webhookId: "555555555555555555" }), s, "?") === null);
+check("an ordinary message elsewhere is ignored", aiTrigger(msg({ content: "just chatting" }), s, "?") === null);
+check("switched off: nothing is a question", aiTrigger(msg({ channelId: AI_CH }), { ...s, enabled: false }, "?") === null);
+
+const long = cutForDiscord("x".repeat(2500));
+check("long answers are cut to 1,900 with …", long.length <= 1900 && long.endsWith("…"), String(long.length));
+check("short answers stay as they are", cutForDiscord("short") === "short");
+
+const answer = answerPayload("hi @everyone <@&1>", 12, "666666666666666666");
+check("the answer can never ping", JSON.stringify(answer.allowedMentions) === JSON.stringify({ parse: [] }));
+check("Thinking… can't ping either", JSON.stringify(thinkingPayload().allowedMentions) === JSON.stringify({ parse: [], repliedUser: false }));
+check("a notice can't ping", JSON.stringify(noticePayload("x").allowedMentions) === JSON.stringify({ parse: [] }));
+const row = (answer.components?.[0] as { components: Array<{ data: Record<string, unknown> }> } | undefined)?.components ?? [];
+check("the answer has the answers-left button and the FAQ link", row.length === 2 && row[0]!.data.custom_id === "ai_left_666666666666666666" && row[1]!.data.url === "https://robtic.org/support");
+check("the button says how many are left", String(row[0]?.data.label ?? "").includes("12"));
+
+if (failures) { console.log(`\n${failures} check(s) failed.`); process.exit(1); }
+console.log("\nAll AI checks passed.");
