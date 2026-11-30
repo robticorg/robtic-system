@@ -9,7 +9,7 @@ import {
 import { AUDIT_MESSAGES as AUDIT, COLORS, MODERATION_ACTION_MESSAGES as MSG } from "@constants";
 import { L, errorText } from "@utils";
 import type { BotClient } from "@core/bot-client";
-import { recordSecurityEvent, sendAuditLog } from "@bot/utils/moderation/security";
+import { recordSecurityEvent } from "@bot/utils/moderation/security";
 import { canActOn } from "@bot/utils/moderation/hierarchy";
 
 /**
@@ -72,20 +72,6 @@ export default {
             ],
         });
 
-        await sendAuditLog(
-            guild,
-            "member_kick",
-            new EmbedBuilder()
-                .setTitle(AUDIT.memberKickTitle)
-                .setColor(COLORS.warning)
-                .addFields(
-                    { name: AUDIT.targetFieldName, value: `<@${target.id}> (${target.id})` },
-                    { name: AUDIT.executorFieldName, value: `<@${interaction.user.id}> (${interaction.user.id})` },
-                    { name: AUDIT.reasonFieldName, value: reason },
-                    { name: L("Source", "المصدر"), value: "/kick", inline: true },
-                )
-                .setTimestamp(),
-        );
 
         await recordSecurityEvent({
             client,

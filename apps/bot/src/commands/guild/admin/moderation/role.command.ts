@@ -1,7 +1,6 @@
 import {
     SlashCommandBuilder,
     PermissionFlagsBits,
-    EmbedBuilder,
     MessageFlags,
     ActionRowBuilder,
     ButtonBuilder,
@@ -12,9 +11,9 @@ import {
     type Role,
 } from "discord.js";
 import type { BotClient } from "@core/bot-client";
-import { AUDIT_MESSAGES as AUDIT, COLORS, MODERATION_ACTION_MESSAGES as MSG } from "@constants";
+import { MODERATION_ACTION_MESSAGES as MSG } from "@constants";
 import { L } from "@utils";
-import { recordSecurityEvent, sendAuditLog } from "@bot/utils/moderation/security";
+import { recordSecurityEvent } from "@bot/utils/moderation/security";
 import { canActOn, checkRoleAssignable } from "@bot/utils/moderation/hierarchy";
 
 type Who = "human" | "bot" | "both";
@@ -32,20 +31,6 @@ async function auditRoleChange(
     granted: boolean,
 ): Promise<void> {
     const guild = interaction.guild!;
-    await sendAuditLog(
-        guild,
-        "role_update",
-        new EmbedBuilder()
-            .setTitle(granted ? L("📘 Role given", "📘 إعطاء رتبة") : L("📘 Role removed", "📘 سحب رتبة"))
-            .setColor(granted ? COLORS.success : COLORS.warning)
-            .addFields(
-                { name: AUDIT.targetFieldName, value: `<@${target.id}> (${target.id})` },
-                { name: AUDIT.executorFieldName, value: `<@${interaction.user.id}> (${interaction.user.id})` },
-                { name: L("Role", "الرتبة"), value: `<@&${role.id}>` },
-                { name: L("Source", "المصدر"), value: `/role ${interaction.options.getSubcommand()}`, inline: true },
-            )
-            .setTimestamp(),
-    );
     await recordSecurityEvent({
         client, guild, event: granted ? "role_grant" : "role_remove", executorId: interaction.user.id, targetId: target.id,
         source: `command:/role ${interaction.options.getSubcommand()}`, details: `${role.name} (${role.id})`,
@@ -238,16 +223,6 @@ async function runMultiple(interaction: ChatInputCommandInteraction, client: Bot
             components: [],
         });
 
-        await sendAuditLog(guild, "role_update", new EmbedBuilder()
-            .setTitle(adding ? L("📘 Role given to many members", "📘 إعطاء رتبة لعدة أعضاء") : L("📘 Role removed from many members", "📘 سحب رتبة من عدة أعضاء"))
-            .setColor(adding ? COLORS.success : COLORS.warning)
-            .addFields(
-                { name: L("Role", "الرتبة"), value: `<@&${role.id}>`, inline: true },
-                { name: L("Members", "الأعضاء"), value: `${n(done)} ${L("changed", "تغيروا")}${failed ? ` · ${n(failed)} ${L("failed", "فشل")}` : ""}${stopped ? ` · ${L("stopped early", "توقف قبل النهاية")}` : ""}`, inline: true },
-                { name: L("Who", "مين"), value: `${whoText}${filterText ? ` ${filterText}` : ""}` },
-                { name: AUDIT.executorFieldName, value: `<@${interaction.user.id}> (${interaction.user.id})` },
-            )
-            .setTimestamp());
         await recordSecurityEvent({
             client, guild, event: adding ? "role_grant" : "role_remove", executorId: interaction.user.id,
             source: "command:/role multiple", details: `${role.name} (${role.id}) · ${done} member(s)${stopped ? " · stopped" : ""}`,

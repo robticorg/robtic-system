@@ -6,7 +6,6 @@ import { actionHistory, lastViolationTrigger, historyKey, triggerKey, cleanHisto
 import { getModerationSecurityConfig } from "./get-moderation-security-config";
 import { applyAction } from "./apply-action";
 import { sendSecurityAlert } from "./send-security-alert";
-import { sendAuditLog } from "./send-audit-log";
 import { truncateContent } from "./truncate-content";
 
 export async function recordSecurityEvent(params: {
@@ -69,18 +68,5 @@ export async function recordSecurityEvent(params: {
 
         await sendSecurityAlert(guild, alertEmbed);
 
-        const auditEmbed = new EmbedBuilder()
-            .setTitle(SECURITY_MESSAGES.auditTitle)
-            .setColor(COLORS.warning)
-            .setDescription(SECURITY_MESSAGES.auditDescription(
-                executorId, event, freshHistory.length, rule.limit, formatWindow(rule.windowMs),
-            ))
-            .addFields(
-                { name: SECURITY_MESSAGES.actionsFieldName, value: rule.actions.join(", "), inline: true },
-                { name: SECURITY_MESSAGES.resultsFieldName, value: outcomes.join("\n") || SECURITY_MESSAGES.noneValue },
-            )
-            .setTimestamp();
-
-        await sendAuditLog(guild, "role_update", auditEmbed);
     }
 }

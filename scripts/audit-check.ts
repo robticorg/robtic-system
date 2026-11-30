@@ -18,6 +18,8 @@ import { resolveDestination } from "../apps/bot/src/features/audit-log/destinati
 import { auditPlaceholders, defaultAuditDesign, renderAuditMessage } from "../apps/bot/src/features/audit-log/designs";
 import { createBurstMerger } from "../apps/bot/src/features/audit-log/burst";
 import { handleAuditEvent } from "../apps/bot/src/features/audit-log/poster";
+import { migrateAuditChannels } from "../apps/bot/src/features/audit-log/migrate";
+import { securityEventFor } from "../apps/bot/src/features/audit-log/security-bridge";
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -358,6 +360,28 @@ function fakeStream() {
         push: (channelId, e, send) => send(channelId, e),
     });
     check("Logs off → nothing posted", posted === 0);
+}
+
+/* ---------------------------------------------------------------- migration, security bridge */
+{
+    const all = {
+        member_join: "c1", member_leave: "c2", member_kick: "c3", member_ban: "c4", message_delete: "c5",
+        channel_create: "c6", channel_delete: "c7", role_update: "c8", generic: "G",
+    };
+    const m = migrateAuditChannels(all);
+    check("old channels → same events", m.events.member_join?.channelId === "c1" && m.events.role_update?.channelId === "c8" && m.events.channel_delete?.channelId === "c7");
+    check("migrated events stay on", Object.values(m.events).every((e) => e?.enabled === true && e.design === null));
+    check("exactly 8 events migrated", Object.keys(m.events).length === 8);
+    check("generic → defaults of the 5 old categories", ["channels", "roles", "members", "moderation", "messages"].every((c) => m.categories[c]?.channelId === "G") && Object.keys(m.categories).length === 5);
+    const none = migrateAuditChannels({ member_join: "", member_leave: "", member_kick: "", member_ban: "", message_delete: "", channel_create: "", channel_delete: "", role_update: "", generic: "" });
+    check("nothing set → nothing migrated", Object.keys(none.events).length === 0 && Object.keys(none.categories).length === 0);
+    check("missing old config → nothing migrated", Object.keys(migrateAuditChannels(undefined).events).length === 0);
+
+    const actor = { id: "u1", name: "mod", isBot: false };
+    check("channel_delete with actor → security event", JSON.stringify(securityEventFor(sampleEvent({ event: "channel_delete", actor }))) === JSON.stringify({ event: "channel_delete", executorId: "u1", targetId: "c1" }));
+    check("no actor → no security event", securityEventFor(sampleEvent({ event: "channel_delete", actor: null })) === null);
+    check("role given → role_grant", securityEventFor(sampleEvent({ event: "member_role_add", actor, target: { type: "member", id: "m1", name: "x" } }))?.event === "role_grant");
+    check("unrelated event → none", securityEventFor(sampleEvent({ event: "emoji_create", actor })) === null);
 }
 
 console.log(failures ? `\n${failures} failed` : "\nall passed");

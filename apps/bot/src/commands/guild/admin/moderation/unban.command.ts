@@ -1,14 +1,11 @@
 import {
     SlashCommandBuilder,
     PermissionFlagsBits,
-    EmbedBuilder,
     MessageFlags,
     type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotClient } from "@core/bot-client";
-import { AUDIT_MESSAGES as AUDIT, COLORS, MODERATION_ACTION_MESSAGES as MSG } from "@constants";
-import { L } from "@utils";
-import { sendAuditLog } from "@bot/utils/moderation/security";
+import { AUDIT_MESSAGES as AUDIT, MODERATION_ACTION_MESSAGES as MSG } from "@constants";
 import { resolveUserId } from "@bot/utils/moderation/hierarchy";
 
 /**
@@ -70,19 +67,5 @@ export default {
 
         await interaction.editReply({ content: MSG.unbanned(ban.user.tag, userId, reason) });
 
-        await sendAuditLog(
-            guild,
-            "member_ban",
-            new EmbedBuilder()
-                .setTitle(L("📘 Ban lifted", "📘 فك باند"))
-                .setColor(COLORS.success)
-                .addFields(
-                    { name: AUDIT.targetFieldName, value: `<@${userId}> (${userId})` },
-                    { name: AUDIT.executorFieldName, value: `<@${interaction.user.id}> (${interaction.user.id})` },
-                    { name: AUDIT.reasonFieldName, value: reason },
-                    { name: L("Source", "المصدر"), value: "/unban", inline: true },
-                )
-                .setTimestamp(),
-        );
     },
 };

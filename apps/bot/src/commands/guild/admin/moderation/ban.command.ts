@@ -1,15 +1,13 @@
 import {
     SlashCommandBuilder,
     PermissionFlagsBits,
-    EmbedBuilder,
     MessageFlags,
     type ChatInputCommandInteraction,
     type GuildMember,
 } from "discord.js";
 import type { BotClient } from "@core/bot-client";
-import { AUDIT_MESSAGES as AUDIT, COLORS, MODERATION_ACTION_MESSAGES as MSG } from "@constants";
-import { L } from "@utils";
-import { recordSecurityEvent, sendAuditLog } from "@bot/utils/moderation/security";
+import { AUDIT_MESSAGES as AUDIT, MODERATION_ACTION_MESSAGES as MSG } from "@constants";
+import { recordSecurityEvent } from "@bot/utils/moderation/security";
 import { canActOn } from "@bot/utils/moderation/hierarchy";
 
 /**
@@ -69,20 +67,6 @@ export default {
 
         await interaction.editReply({ content: MSG.banned(target.tag, target.id, reason) });
 
-        await sendAuditLog(
-            guild,
-            "member_ban",
-            new EmbedBuilder()
-                .setTitle(AUDIT.memberBanTitle)
-                .setColor(COLORS.moderation)
-                .addFields(
-                    { name: AUDIT.targetFieldName, value: `<@${target.id}> (${target.id})` },
-                    { name: AUDIT.executorFieldName, value: `<@${interaction.user.id}> (${interaction.user.id})` },
-                    { name: AUDIT.reasonFieldName, value: reason },
-                    { name: L("Source", "المصدر"), value: "/ban", inline: true },
-                )
-                .setTimestamp(),
-        );
 
         await recordSecurityEvent({
             client,
