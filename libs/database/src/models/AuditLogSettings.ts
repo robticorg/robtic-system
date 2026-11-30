@@ -5,7 +5,8 @@ export interface AuditDesignDoc { format: "embed" | "components"; blocks?: unkno
 
 /** The Details button under this category's messages (label, emoji, colour), or hidden. */
 export interface AuditButtonDoc { show: boolean; label: string; emoji: string; style: "primary" | "secondary" | "success" | "danger" }
-export interface AuditCategorySettingsDoc { channelId: string | null; design: AuditDesignDoc | null; button?: AuditButtonDoc }
+/** `ignoreIds`: channels and categories whose events this category never posts (a thread follows its channel). */
+export interface AuditCategorySettingsDoc { channelId: string | null; design: AuditDesignDoc | null; button?: AuditButtonDoc; ignoreIds?: string[] }
 export interface AuditEventSettingsDoc { enabled: boolean; channelId: string | null; design: AuditDesignDoc | null }
 
 /**
