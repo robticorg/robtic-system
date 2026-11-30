@@ -55,13 +55,15 @@ export interface PosterDeps {
     names?(guildId: string): Names;
     /** Keeps the event for its Details button. */
     remember?(e: AuditEvent): Promise<void>;
+    /** A channel's parent, then its parent's (thread → channel → category), for the ignore lists. */
+    parentsOf?(guildId: string, channelId: string): string[];
 }
 
 /** Posts one event where the server's settings say, marking the setting broken when Discord refuses. Never throws. */
 export async function handleAuditEvent(e: AuditEvent, deps: PosterDeps): Promise<void> {
     try {
         const settings = await deps.settings(e.guildId);
-        const dest = resolveDestination(settings, await deps.loggingOn(e.guildId), e);
+        const dest = resolveDestination(settings, await deps.loggingOn(e.guildId), e, (id) => deps.parentsOf?.(e.guildId, id) ?? []);
         if (!dest) return;
         // The setting to blame when the channel fails: the event's own channel if it has one, else its category's.
         const owner = settings.events[e.event]?.channelId ? e.event : e.category;
@@ -140,6 +142,7 @@ export function startAuditPoster(client: Client): { stop(): Promise<void> } {
         // Within the limit the event is sent now; past it, it joins the summary.
         push: async (channelId, e, send) => { if (burst.push(channelId, e)) await send(channelId, e); },
         names: (g) => guildNames(client, g),
+        parentsOf: (g, id) => channelParents(client, g, id),
         remember: (e) => rememberAuditEvent(redis, e),
     };
 
@@ -178,4 +181,12 @@ export function guildNames(client: Client, guildId: string): Names {
         channel: (id) => guild?.channels.cache.get(id)?.name ?? null,
         role: (id) => guild?.roles.cache.get(id)?.name ?? null,
     };
+}
+
+/** A channel's parent, then its parent's, from the bot's cache (a thread → its channel → that channel's category). */
+export function channelParents(client: Client, guildId: string, channelId: string): string[] {
+    const channels = client.guilds.cache.get(guildId)?.channels.cache;
+    const out: string[] = [];
+    for (let p = channels?.get(channelId)?.parentId; p && out.length < 3; p = channels?.get(p)?.parentId) out.push(p);
+    return out;
 }

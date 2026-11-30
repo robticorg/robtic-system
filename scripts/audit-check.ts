@@ -309,6 +309,20 @@ function fakeStream() {
     check("event design wins over category design", resolveDestination(settings({ categories: { channels: { channelId: "L", design: catDesign } }, events: { channel_update: { enabled: true, channelId: null, design: embedDesign } } }), true, ev)?.design === embedDesign);
     check("category design used when event has none", resolveDestination(settings({ categories: { channels: { channelId: "L", design: catDesign } } }), true, ev)?.design === catDesign);
 
+    // Ignored channels and categories: an event in one isn't posted (a thread's message counts as its channel's and category's).
+    const msgIn = (channelId: string | null, extra: Record<string, unknown> = {}) => sampleEvent({ event: "message_delete", category: "messages", channelId, extra });
+    const parents: Record<string, string> = { T1: "C1", C1: "CAT1", C2: "CAT2" };
+    const parentsOf = (id: string) => { const out: string[] = []; for (let p = parents[id]; p; p = parents[p]) out.push(p); return out; };
+    const ign = (ignoreIds: string[]) => settings({ categories: { messages: { channelId: "L", design: null, ignoreIds } } });
+    check("ignored channel → not posted", resolveDestination(ign(["C1"]), true, msgIn("C1"), parentsOf) === null);
+    check("channel in an ignored category → not posted", resolveDestination(ign(["CAT1"]), true, msgIn("C1"), parentsOf) === null);
+    check("thread of an ignored channel → not posted", resolveDestination(ign(["C1"]), true, msgIn("T1"), parentsOf) === null);
+    check("thread in an ignored category → not posted", resolveDestination(ign(["CAT1"]), true, msgIn("T1"), parentsOf) === null);
+    check("other channels still posted", resolveDestination(ign(["C1", "CAT1"]), true, msgIn("C2"), parentsOf)?.channelId === "L");
+    check("event with no channel still posted", resolveDestination(ign(["C1"]), true, msgIn(null), parentsOf)?.channelId === "L");
+    check("deleted channel's saved parent counts", resolveDestination(ign(["CAT9"]), true, msgIn("GONE", { parentId: "CAT9" }), parentsOf) === null);
+    check("ignore list is per category", resolveDestination(settings({ categories: { channels: { channelId: "L", design: null }, messages: { channelId: "M", design: null, ignoreIds: ["C1"] } } }), true, { ...ev, channelId: "C1" }, parentsOf)?.channelId === "L");
+
     const ph = auditPlaceholders(ev, "Guild");
     check("{changes} spells out the change", ph["{changes}"]!.includes("general") && ph["{changes}"]!.includes("chat"), ph["{changes}"]);
     check("{reason} empty when none", ph["{reason}"] === "");
