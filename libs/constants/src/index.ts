@@ -35,3 +35,4 @@ export * from "./voice";
 export * from "./xp";
 
 export * from "./level-card";
+export * from "./audit-catalog";
