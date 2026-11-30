@@ -20,6 +20,7 @@ import { createBurstMerger } from "../apps/bot/src/features/audit-log/burst";
 import { handleAuditEvent } from "../apps/bot/src/features/audit-log/poster";
 import { migrateAuditChannels } from "../apps/bot/src/features/audit-log/migrate";
 import { securityEventFor } from "../apps/bot/src/features/audit-log/security-bridge";
+import { channelTypeName, summarize } from "../apps/bot/src/features/audit-log/summary";
 import { isUsableLogChannel, runGrouped } from "../apps/bot/src/features/audit-log/poster";
 import { connectWithRetry } from "../apps/worker/src/processors/audit-saver";
 import { collectGateway } from "../apps/bot/src/features/audit-log";
@@ -314,7 +315,7 @@ function fakeStream() {
     check("{server} is the server name", ph["{server}"] === "Guild");
     const permEv = sampleEvent({ event: "role_update", category: "roles", changes: [{ key: "permissions", before: ["BanMembers"], after: ["KickMembers"] }] });
     const pc = auditPlaceholders(permEv, "G")["{changes}"]!;
-    check("permission changes read + / −", pc.includes("+ KickMembers") && pc.includes("− BanMembers"), pc);
+    check("permission changes read + / −", pc.includes("+ Kick Members") && pc.includes("− Ban Members"), pc);
 
     const huge = sampleEvent({ event: "message_delete", category: "messages", extra: { content: "z".repeat(10_000) } });
     const msg = renderAuditMessage(huge, null, "G") as { embeds?: { description?: string; fields?: { value: string }[]; title?: string }[] };
@@ -502,12 +503,58 @@ function fakeStream() {
     check("an action by a person is left alone", human.actor?.id === "x");
 
     check("security: actions done through a command aren't counted twice", securityEventFor(ban, "BOT") === null);
-    check("the message shows the command it was done with", auditPlaceholders(ban, "G")["{actor}"]!.includes("/ban"), auditPlaceholders(ban, "G")["{actor}"]);
+    check("the message shows the command it was done with", auditPlaceholders(ban, "G")["{summary}"]!.includes("/ban"), auditPlaceholders(ban, "G")["{summary}"]);
 
     // Targets from a slash command's options (users, roles, channels, mentionables, and ids typed as text).
     const ids = commandTargets([{ type: 6, value: "u1" }, { type: 8, value: "r1" }, { type: 3, value: "123456789012345678" }, { type: 3, value: "spam" }, { type: 1, options: [{ type: 7, value: "c1" }] }]);
     check("command targets read from options", ["u1", "r1", "123456789012345678", "c1"].every((x) => ids.includes(x)) && !ids.includes("spam"), ids.join());
     check("prefix targets read from mentions and ids", textTargets("<@123456789012345678> <@&223456789012345678> 323456789012345678 hi").length === 3);
+}
+
+/* ---------------------------------------------------------------- clear messages */
+{
+    const names = { channel: (id: string) => (id === "cat1" ? "Staff" : null), role: () => null };
+    const robo = { id: "u1", name: "RoBo", isBot: false };
+    const created = sampleEvent({
+        event: "channel_create", category: "channels", actor: robo, target: { type: "channel", id: "c9", name: "fddfs" },
+        changes: [
+            { key: "name", before: null, after: "fddfs" }, { key: "type", before: null, after: 0 }, { key: "parent_id", before: null, after: "cat1" },
+            { key: "permission_overwrites", before: null, after: [{ id: "x" }, { id: "y" }] }, { key: "nsfw", before: null, after: false },
+            { key: "rate_limit_per_user", before: null, after: 0 }, { key: "flags", before: null, after: 0 },
+        ],
+    });
+    const s = summarize(created, names);
+    check("summary: who did what, with mentions", s.line === "<@u1> created text channel <#c9>", s.line);
+    check("summary: no '(name)' after mentions", !s.line.includes("(RoBo)"));
+    const d = s.details.join("\n");
+    check("details: type as a name", d.includes("Text channel"), d);
+    check("details: category as a mention", d.includes("<#cat1>"), d);
+    check("details: no raw objects, flags or zero defaults", !d.includes("[object Object]") && !/flags|Slowmode|none →/i.test(d), d);
+    check("channel type names", channelTypeName(2) === "Voice channel" && channelTypeName(5) === "Announcement channel" && channelTypeName(15) === "Forum channel");
+
+    const deleted = summarize(sampleEvent({ event: "channel_delete", actor: robo, target: { type: "channel", id: "c9", name: "fddfs" }, changes: [{ key: "type", before: 2, after: null }] }), names);
+    check("deleted channel: named in bold, not a broken mention", deleted.line === "<@u1> deleted voice channel **#fddfs**", deleted.line);
+
+    const updated = summarize(sampleEvent({ event: "channel_update", actor: robo, target: { type: "channel", id: "c9", name: "chat" }, changes: [{ key: "name", before: "general", after: "chat" }, { key: "rateLimitPerUser", before: 0, after: 30 }] }), names);
+    check("update: before → after, readable", updated.details.some((l) => l.includes("general") && l.includes("chat")) && updated.details.some((l) => l.includes("30s")), updated.details.join(" | "));
+
+    const roleGiven = summarize(sampleEvent({ event: "member_role_add", category: "roles", actor: robo, target: { type: "member", id: "m1", name: "nour" }, extra: { roles: [{ id: "r1", name: "VIP" }] } }), names);
+    check("role given: who, which role, to whom", roleGiven.line === "<@u1> gave <@&r1> to <@m1>", roleGiven.line);
+
+    // Every catalogue event has its own summary (no generic fallback text).
+    const generic = AUDIT_EVENTS.filter((ev) => summarize(sampleEvent({ event: ev.key, category: ev.category, actor: robo, target: { type: "member", id: "t1", name: "t" } }), names).line.includes(" — "));
+    check("every event has a written summary", generic.length === 0, generic.map((g) => g.key).join(","));
+
+    // The built-in message: event title, summary, the Details button (customizable, can be hidden).
+    const msg = renderAuditMessage(created, null, "G", { names, button: { show: true, label: "Details", emoji: "", style: "secondary" } }) as { embeds?: { description?: string; title?: string }[]; components?: { components: { custom_id?: string; label?: string }[] }[] };
+    const body = JSON.stringify(msg.embeds);
+    check("message: no unfilled {placeholders}", !/\{[a-z.]+\}/i.test(body), body);
+    check("message: shows the summary line", body.includes("created text channel"));
+    check("message: Details button", msg.components?.[0]?.components?.[0]?.label === "Details" && String(msg.components?.[0]?.components?.[0]?.custom_id).startsWith("al:d:"));
+    const hidden = renderAuditMessage(created, null, "G", { names, button: { show: false, label: "Details", emoji: "", style: "secondary" } }) as { components?: unknown[] };
+    check("message: button can be hidden", !hidden.components?.length);
+    const noDetails = renderAuditMessage(sampleEvent({ event: "member_join", category: "members", actor: robo, target: { type: "member", id: "u1", name: "RoBo" } }), null, "G", { names, button: { show: true, label: "Details", emoji: "", style: "secondary" } }) as { components?: unknown[] };
+    check("message: no button when there is nothing more to show", !noDetails.components?.length);
 }
 
 console.log(failures ? `\n${failures} failed` : "\nall passed");

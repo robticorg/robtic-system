@@ -13,7 +13,9 @@ import { inGuildLang } from "@bot/utils/lang";
 import { sendToServerLog } from "@bot/utils/server-log";
 import { createBurstMerger } from "./burst";
 import { resolveDestination } from "./destination";
-import { AUDIT_COLORS, renderAuditMessage } from "./designs";
+import { AUDIT_COLORS, DEFAULT_DETAILS_BUTTON, renderAuditMessage } from "./designs";
+import { rememberAuditEvent } from "./details-store";
+import type { Names } from "./summary";
 
 const CTX = "AuditPoster";
 /** Discord errors that mean "this log channel doesn't work": unknown channel, missing access, missing permissions. */
@@ -49,6 +51,10 @@ export interface PosterDeps {
     clearBroken(guildId: string, key: string): Promise<void>;
     /** The burst merger: sends now, or holds the event for a summary. */
     push(channelId: string, e: AuditEvent, send: Send): void | Promise<void>;
+    /** Channel and role names in a server (for readable details). */
+    names?(guildId: string): Names;
+    /** Keeps the event for its Details button. */
+    remember?(e: AuditEvent): Promise<void>;
 }
 
 /** Posts one event where the server's settings say, marking the setting broken when Discord refuses. Never throws. */
@@ -68,10 +74,12 @@ export async function handleAuditEvent(e: AuditEvent, deps: PosterDeps): Promise
             lastBrokenTry.set(key, now);
         }
         await deps.push(dest.channelId, e, async (channelId, ev) => {
-            const payload = renderAuditMessage(ev, dest.design, deps.guildName(ev.guildId));
+            const button = { ...DEFAULT_DETAILS_BUTTON, ...(settings.categories[ev.category]?.button ?? {}) };
+            const payload = renderAuditMessage(ev, dest.design, deps.guildName(ev.guildId), { names: deps.names?.(ev.guildId), button });
             if (!payload) return;
             try {
                 await deps.post(channelId, payload, ev.guildId);
+                if (button.show && payload.components?.length) await deps.remember?.(ev).catch(() => {});
                 if (settings.broken[owner]) { lastBrokenTry.delete(`${ev.guildId}:${owner}`); await deps.clearBroken(ev.guildId, owner); }
             } catch (err) {
                 const reason = BROKEN_CODES[(err as { code?: number }).code ?? 0];
@@ -131,6 +139,8 @@ export function startAuditPoster(client: Client): { stop(): Promise<void> } {
         clearBroken: (g, k) => AuditLogSettingsRepository.clearBroken(g, k),
         // Within the limit the event is sent now; past it, it joins the summary.
         push: async (channelId, e, send) => { if (burst.push(channelId, e)) await send(channelId, e); },
+        names: (g) => guildNames(client, g),
+        remember: (e) => rememberAuditEvent(redis, e),
     };
 
     let running = true;
@@ -145,7 +155,7 @@ export function startAuditPoster(client: Client): { stop(): Promise<void> } {
                     await inGuildLang(event.guildId, () => handleAuditEvent(event, deps));
                     const central = serverLogChannel(event.event);
                     if (central) {
-                        const payload = renderAuditMessage(event, null, deps.guildName(event.guildId));
+                        const payload = renderAuditMessage(event, null, deps.guildName(event.guildId), { names: guildNames(client, event.guildId), button: { ...DEFAULT_DETAILS_BUTTON, show: false } });
                         const embed = (payload?.embeds?.[0] ?? null) as Parameters<typeof EmbedBuilder.from>[0] | null;
                         if (embed) await sendToServerLog(client, event.guildId, central, EmbedBuilder.from(embed)).catch(() => {});
                     }
@@ -160,3 +170,12 @@ export function startAuditPoster(client: Client): { stop(): Promise<void> } {
     return { async stop() { running = false; await loop.catch(() => {}); redis.disconnect(); } };
 }
 
+
+/** Channel and role names from the bot's cache. */
+export function guildNames(client: Client, guildId: string): Names {
+    const guild = client.guilds.cache.get(guildId);
+    return {
+        channel: (id) => guild?.channels.cache.get(id)?.name ?? null,
+        role: (id) => guild?.roles.cache.get(id)?.name ?? null,
+    };
+}

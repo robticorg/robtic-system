@@ -3,7 +3,9 @@ import { Schema, model, type Document } from "mongoose";
 /** A message design from the dashboard's builder (Embed or Components) — see apps/bot/src/utils/announce-design.ts. */
 export interface AuditDesignDoc { format: "embed" | "components"; blocks?: unknown[]; embed?: Record<string, unknown> }
 
-export interface AuditCategorySettingsDoc { channelId: string | null; design: AuditDesignDoc | null }
+/** The Details button under this category's messages (label, emoji, colour), or hidden. */
+export interface AuditButtonDoc { show: boolean; label: string; emoji: string; style: "primary" | "secondary" | "success" | "danger" }
+export interface AuditCategorySettingsDoc { channelId: string | null; design: AuditDesignDoc | null; button?: AuditButtonDoc }
 export interface AuditEventSettingsDoc { enabled: boolean; channelId: string | null; design: AuditDesignDoc | null }
 
 /**
