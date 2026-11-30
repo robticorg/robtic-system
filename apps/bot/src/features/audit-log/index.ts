@@ -1,6 +1,7 @@
 import { createAuditProducer, getRedis, isRedisConfigured, streamClient, type AuditProducer } from "@queue";
 import { Logger } from "@logger";
 import type { AuditEvent } from "@typings/audit-event";
+import { attribution } from "./attribution";
 import { createCorrelator, type AuditPart, type Correlator } from "./correlator";
 
 /**
@@ -13,6 +14,12 @@ const CTX = "AuditLog";
 export const AUDIT_CORRELATION_WINDOW_MS = 3_000;
 
 let producer: AuditProducer | null = null;
+let botId: string | null = null;
+
+/** The bot's own user id (set once logged in): its actions done for a command are credited to that command's user. */
+export function setAuditBotId(id: string | null | undefined): void {
+    botId = id ?? null;
+}
 let correlator: Correlator | null = null;
 const listeners = new Set<(e: AuditEvent) => void>();
 
@@ -27,7 +34,8 @@ function start(): Correlator {
     }
     correlator = createCorrelator({
         windowMs: AUDIT_CORRELATION_WINDOW_MS,
-        emit: (e) => {
+        emit: (raw) => {
+            const e = attribution.apply(raw, botId);
             producer?.append(e);
             for (const fn of listeners) {
                 try { fn(e); } catch (err) { Logger.error(`Audit log listener failed: ${String(err)}`, CTX); }

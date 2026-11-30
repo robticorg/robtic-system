@@ -19,7 +19,8 @@ const SECURITY_EVENTS: Record<string, SecurityEventType> = {
 export function securityEventFor(e: AuditEvent, botId?: string | null): { event: SecurityEventType; executorId: string; targetId: string | undefined } | null {
     const event = SECURITY_EVENTS[e.event];
     // The bot's own actions (/kick, /ban, /role) are recorded by those commands with the real moderator.
-    if (!event || !e.actor || (botId && e.actor.id === botId)) return null;
+    // ...and once credited to the command's user (extra.viaBot) they are the same action: not counted twice.
+    if (!event || !e.actor || (botId && e.actor.id === botId) || e.extra.viaBot === true) return null;
     return { event, executorId: e.actor.id, targetId: e.target?.id };
 }
 

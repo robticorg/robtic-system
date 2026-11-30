@@ -1,4 +1,5 @@
 import type { Message } from "discord.js";
+import { attribution, textTargets } from "@bot/features/audit-log/attribution";
 import type { BotClient } from "@core/bot-client";
 import type { CommandConfig } from "@typings/command";
 import { PREFIX_MESSAGES, type ShortcutDeleteMode } from "@constants";
@@ -77,6 +78,9 @@ export async function runPrefixShortcut(invocation: PrefixInvocation): Promise<b
         if (!canProceed) return false;
 
         try {
+            if (message.guild) {
+                attribution.record({ guildId: message.guild.id, userId: message.author.id, userName: message.author.globalName || message.author.username, command: commandName, targets: textTargets(argString), at: Date.now() });
+            }
             await command.run(interaction, client);
         } catch (err) {
             releaseCooldown(interaction);

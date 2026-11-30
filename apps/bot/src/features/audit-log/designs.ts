@@ -7,7 +7,7 @@ import { designPayload, type AnnounceDesign } from "@bot/utils/announce-design";
 /** One colour per category, so a shared log channel still reads at a glance. */
 export const AUDIT_COLORS: Record<AuditCategory, string> = {
     channels: "#5865F2", threads: "#4F7CFF", roles: "#EB459E", members: "#57F287", moderation: "#ED4245", messages: "#FEE75C",
-    voice: "#3BA55C", invites: "#00A8FC", server: "#99AAB5", expressions: "#F47FFF", events: "#FAA61A", automod: "#ED7B42", robtic: "#9B59B6",
+    voice: "#3BA55C", invites: "#00A8FC", server: "#99AAB5", expressions: "#F47FFF", events: "#FAA61A", automod: "#ED7B42", other: "#80848E", robtic: "#9B59B6",
 };
 
 /** Placeholders every design can use (the dashboard lists the same ones). */
@@ -56,7 +56,8 @@ export function auditPlaceholders(e: AuditEvent, guildName: string): Record<stri
     const first = e.changes[0];
     return {
         "{event}": def ? L(def.name, def.nameAr) : e.event,
-        "{actor}": e.actor ? `<@${e.actor.id}> (${e.actor.name})` : L("Unknown", "غير معروف"),
+        // Done through the bot for a command: the person, and the command they used.
+        "{actor}": e.actor ? `<@${e.actor.id}> (${e.actor.name})${e.extra.viaBot && typeof e.extra.command === "string" ? ` · /${e.extra.command}` : ""}` : L("Unknown", "غير معروف"),
         "{actor.id}": e.actor?.id ?? "",
         "{actor.name}": e.actor?.name ?? "",
         "{target}": e.target ? mentionOf(e.target.type, e.target.id, e.target.name) : "",

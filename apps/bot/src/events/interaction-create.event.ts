@@ -1,4 +1,5 @@
 import type { GuildMember } from "discord.js";
+import { attribution, commandTargets } from "@bot/features/audit-log/attribution";
 import { COMMAND_OFF_MESSAGE, checkCommandChannel, whereToUse } from "../utils/command-channel";
 import { getUserLang, t } from "../utils/lang";
 import {
@@ -71,6 +72,10 @@ export default {
             const canProceed = await cooldowns(interaction, command);
             if (!canProceed) return;
 
+            // The audit log credits what the bot does for this command (a ban, a role, a nickname…) to this person.
+            if (interaction.guildId) {
+                attribution.record({ guildId: interaction.guildId, userId: interaction.user.id, userName: interaction.user.globalName || interaction.user.username, command: interaction.commandName, targets: [...commandTargets(((interaction as { options?: { data?: unknown } }).options?.data ?? []) as never), ...("targetId" in interaction && typeof interaction.targetId === "string" ? [interaction.targetId] : [])], at: Date.now() });
+            }
             try {
                 await command.run(interaction, client);
             } catch (error) {

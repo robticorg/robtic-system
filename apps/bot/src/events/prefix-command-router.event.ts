@@ -1,4 +1,5 @@
 import { Events, type Message, type GuildMember } from "discord.js";
+import { attribution, textTargets } from "@bot/features/audit-log/attribution";
 import type { BotClient } from "@core/bot-client";
 import { DEFAULT_PREFIX, STREAK_CONFIG } from "@constants";
 import { checkCommandChannel, whereToUse } from "../utils/command-channel";
@@ -64,7 +65,10 @@ export default {
             return;
         }
 
-        if (messageCommand && (await messageCommand.run({ message, client, prefix, argString, command }))) return;
+        if (messageCommand) {
+            attribution.record({ guildId: message.guild.id, userId: message.author.id, userName: message.author.globalName || message.author.username, command: commandName, targets: textTargets(argString), at: Date.now() });
+            if (await messageCommand.run({ message, client, prefix, argString, command })) return;
+        }
         if (!command) return;
 
         await runPrefixShortcut({ message, client, command, commandName, argString, prefix });

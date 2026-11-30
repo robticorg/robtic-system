@@ -2,7 +2,7 @@ import { Events } from "discord.js";
 import type { EventConfig } from "@typings/event";
 import { isRedisConfigured } from "@queue";
 import { onShutdown } from "@internal-api";
-import { flushAuditLog } from "@bot/features/audit-log";
+import { flushAuditLog, setAuditBotId } from "@bot/features/audit-log";
 import { startAuditPoster } from "@bot/features/audit-log/poster";
 import { startSecurityBridge } from "@bot/features/audit-log/security-bridge";
 
@@ -18,6 +18,7 @@ export default {
     execute(client) {
         if (started) return;
         started = true;
+        setAuditBotId(client.user?.id);
         startSecurityBridge(client);
         const poster = isRedisConfigured() ? startAuditPoster(client) : null;
         onShutdown("audit-log", async () => { await flushAuditLog(); await poster?.stop(); });

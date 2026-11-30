@@ -23,6 +23,7 @@ import { securityEventFor } from "../apps/bot/src/features/audit-log/security-br
 import { isUsableLogChannel, runGrouped } from "../apps/bot/src/features/audit-log/poster";
 import { connectWithRetry } from "../apps/worker/src/processors/audit-saver";
 import { collectGateway } from "../apps/bot/src/features/audit-log";
+import { commandTargets, createAttribution, textTargets } from "../apps/bot/src/features/audit-log/attribution";
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -36,7 +37,8 @@ const T0 = new Date("2026-11-30T12:00:00.000Z");
 /* ---------------------------------------------------------------- catalogue, ids, expiry */
 {
     check("catalogue has 90 events", AUDIT_EVENTS.length === 90, String(AUDIT_EVENTS.length));
-    check("13 categories in page order", AUDIT_CATEGORIES.join(",") === "channels,threads,roles,members,moderation,messages,voice,invites,server,expressions,events,automod,robtic");
+    check("14 categories in page order", AUDIT_CATEGORIES.join(",") === "channels,threads,roles,members,moderation,messages,voice,invites,server,expressions,events,automod,other,robtic");
+    check("role given/removed are in Roles; boosts, tag, screening in Other", ["member_role_add", "member_role_remove"].every((k) => AUDIT_EVENTS.find((e) => e.key === k)?.category === "roles") && ["member_screening_pass", "member_boost_start", "member_boost_end", "member_tag_add", "member_tag_remove"].every((k) => AUDIT_EVENTS.find((e) => e.key === k)?.category === "other"));
     check("every event is in a known category", AUDIT_EVENTS.every((e) => (AUDIT_CATEGORIES as readonly string[]).includes(e.category)));
     check("event keys are unique", new Set(AUDIT_EVENTS.map((e) => e.key)).size === AUDIT_EVENTS.length);
     check("robtic has no stream events", !AUDIT_EVENTS.some((e) => e.category === "robtic"));
@@ -474,6 +476,38 @@ function fakeStream() {
     let escaped = false;
     try { collectGateway(() => { throw new Error("odd partial"); }); } catch { escaped = true; }
     check("fix: a throwing mapper is contained", !escaped);
+}
+
+/* ---------------------------------------------------------------- the command's user is the author */
+{
+    const attr = createAttribution({ windowMs: 30_000 });
+    const t0 = T0.getTime();
+    const bot = { id: "BOT", name: "Robtic System", isBot: true };
+    attr.record({ guildId: "g", userId: "mod1", userName: "patric", command: "ban", targets: ["victim"], at: t0 });
+    const ban = attr.apply(sampleEvent({ event: "member_ban", category: "moderation", actor: bot, target: { type: "member", id: "victim", name: "v" }, at: new Date(t0 + 2_000) }), "BOT");
+    check("command ban: author is the command's user", ban.actor?.id === "mod1" && ban.actor?.name === "patric" && ban.actor?.isBot === false);
+    check("command ban: marked as done through the bot", ban.extra.viaBot === true && ban.extra.command === "ban");
+
+    attr.record({ guildId: "g", userId: "mod2", userName: "nour", command: "role", targets: ["roleX"], at: t0 });
+    const role = attr.apply(sampleEvent({ event: "member_role_add", category: "roles", actor: bot, target: { type: "member", id: "someone", name: "s" }, extra: { roles: [{ id: "roleX", name: "X" }] }, at: new Date(t0 + 1_000) }), "BOT");
+    check("bulk /role: matched by the role given", role.actor?.id === "mod2");
+
+    const other = attr.apply(sampleEvent({ event: "member_kick", actor: bot, target: { type: "member", id: "nobody", name: "n" }, at: new Date(t0 + 1_000) }), "BOT");
+    check("a bot action no command asked for stays the bot", other.actor?.id === "BOT" && other.extra.viaBot === undefined);
+
+    const late = attr.apply(sampleEvent({ event: "member_ban", actor: bot, target: { type: "member", id: "victim", name: "v" }, at: new Date(t0 + 60_000) }), "BOT");
+    check("too late to be that command → stays the bot", late.actor?.id === "BOT");
+
+    const human = attr.apply(sampleEvent({ event: "member_ban", actor: { id: "x", name: "x", isBot: false }, target: { type: "member", id: "victim", name: "v" }, at: new Date(t0 + 1_000) }), "BOT");
+    check("an action by a person is left alone", human.actor?.id === "x");
+
+    check("security: actions done through a command aren't counted twice", securityEventFor(ban, "BOT") === null);
+    check("the message shows the command it was done with", auditPlaceholders(ban, "G")["{actor}"]!.includes("/ban"), auditPlaceholders(ban, "G")["{actor}"]);
+
+    // Targets from a slash command's options (users, roles, channels, mentionables, and ids typed as text).
+    const ids = commandTargets([{ type: 6, value: "u1" }, { type: 8, value: "r1" }, { type: 3, value: "123456789012345678" }, { type: 3, value: "spam" }, { type: 1, options: [{ type: 7, value: "c1" }] }]);
+    check("command targets read from options", ["u1", "r1", "123456789012345678", "c1"].every((x) => ids.includes(x)) && !ids.includes("spam"), ids.join());
+    check("prefix targets read from mentions and ids", textTargets("<@123456789012345678> <@&223456789012345678> 323456789012345678 hi").length === 3);
 }
 
 console.log(failures ? `\n${failures} failed` : "\nall passed");

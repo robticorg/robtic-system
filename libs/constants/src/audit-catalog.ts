@@ -9,7 +9,7 @@ import type { AuditCategory, AuditTarget } from "@typings/audit-event";
  */
 export const AUDIT_CATEGORIES = [
     "channels", "threads", "roles", "members", "moderation", "messages", "voice",
-    "invites", "server", "expressions", "events", "automod", "robtic",
+    "invites", "server", "expressions", "events", "automod", "other", "robtic",
 ] as const satisfies readonly AuditCategory[];
 
 export type AuditSource = "A" | "G" | "AG";
@@ -37,6 +37,8 @@ const ROWS: Record<Exclude<AuditCategory, "robtic">, Row[]> = {
         ["role_create", "AG", "Role created", "إنشاء رتبة"],
         ["role_update", "AG", "Role updated", "تعديل رتبة"],
         ["role_delete", "AG", "Role deleted", "حذف رتبة"],
+        ["member_role_add", "AG", "Role given", "إعطاء رتبة"],
+        ["member_role_remove", "AG", "Role removed", "سحب رتبة"],
     ],
     members: [
         ["member_join", "G", "Member joined", "دخول عضو"],
@@ -44,17 +46,10 @@ const ROWS: Record<Exclude<AuditCategory, "robtic">, Row[]> = {
         ["member_kick", "A", "Member kicked", "طرد عضو"],
         ["member_prune", "A", "Members pruned", "تنظيف الأعضاء"],
         ["member_nickname", "AG", "Nickname changed", "تغيير اللقب"],
-        ["member_role_add", "AG", "Role given", "إعطاء رتبة"],
-        ["member_role_remove", "AG", "Role removed", "سحب رتبة"],
         ["member_timeout", "AG", "Timed out", "تايم أوت"],
         ["member_timeout_remove", "AG", "Timeout removed", "فك التايم أوت"],
         ["member_avatar", "G", "Server avatar changed", "تغيير صورة السيرفر"],
         ["member_username", "G", "Username changed", "تغيير اسم المستخدم"],
-        ["member_screening_pass", "G", "Passed screening", "اجتياز التحقق"],
-        ["member_boost_start", "G", "Boost started", "بدء البوست"],
-        ["member_boost_end", "G", "Boost ended", "انتهاء البوست"],
-        ["member_tag_add", "G", "Server tag added", "إضافة تاق السيرفر"],
-        ["member_tag_remove", "G", "Server tag removed", "إزالة تاق السيرفر"],
     ],
     moderation: [
         ["member_ban", "AG", "Member banned", "حظر عضو"],
@@ -131,6 +126,13 @@ const ROWS: Record<Exclude<AuditCategory, "robtic">, Row[]> = {
         ["automod_flag", "A", "Message flagged", "تنبيه على رسالة"],
         ["automod_timeout", "A", "Timed out by AutoMod", "تايم أوت من الأوتومود"],
         ["automod_quarantine", "A", "Quarantined by AutoMod", "عزل من الأوتومود"],
+    ],
+    other: [
+        ["member_screening_pass", "G", "Passed screening", "اجتياز التحقق"],
+        ["member_boost_start", "G", "Boost started", "بدء البوست"],
+        ["member_boost_end", "G", "Boost ended", "انتهاء البوست"],
+        ["member_tag_add", "G", "Server tag added", "إضافة تاق السيرفر"],
+        ["member_tag_remove", "G", "Server tag removed", "إزالة تاق السيرفر"],
     ],
 };
 
