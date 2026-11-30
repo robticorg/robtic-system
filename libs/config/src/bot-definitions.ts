@@ -13,6 +13,14 @@ export const BOT_DEFINITION: BotDefinition<GatewayIntentBits, Partials> = {
         GatewayIntentBits.MessageContent,
         GatewayIntentBits.GuildVoiceStates,
         GatewayIntentBits.GuildMessageReactions,
+        // Audit log: emoji/stickers/soundboard, invites, webhooks, scheduled events, integrations and AutoMod (none are privileged).
+        GatewayIntentBits.GuildExpressions,
+        GatewayIntentBits.GuildInvites,
+        GatewayIntentBits.GuildWebhooks,
+        GatewayIntentBits.GuildScheduledEvents,
+        GatewayIntentBits.GuildIntegrations,
+        GatewayIntentBits.AutoModerationConfiguration,
+        GatewayIntentBits.AutoModerationExecution,
     ],
     partials: [Partials.Channel, Partials.Message, Partials.Reaction],
 };

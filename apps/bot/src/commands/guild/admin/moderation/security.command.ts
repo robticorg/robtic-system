@@ -12,7 +12,6 @@ import { getMemberLevel, isManager } from "@bot/utils/access";
 import {
     formatWindow,
     parseWindowToMs,
-    type AuditChannelKey,
     type SecurityActionType,
     type SecurityEventType,
     type SecurityRule,
@@ -21,18 +20,6 @@ import {
     getModerationSecurityConfig,
     saveModerationSecurityConfig,
 } from "@bot/utils/moderation/security";
-
-const auditChannelChoices: Array<{ name: string; value: AuditChannelKey }> = [
-    { name: "member_join", value: "member_join" },
-    { name: "member_leave", value: "member_leave" },
-    { name: "member_kick", value: "member_kick" },
-    { name: "member_ban", value: "member_ban" },
-    { name: "message_delete", value: "message_delete" },
-    { name: "channel_create", value: "channel_create" },
-    { name: "channel_delete", value: "channel_delete" },
-    { name: "role_update", value: "role_update" },
-    {name : "generic", value: "generic" },
-];
 
 const securityEventChoices: Array<{ name: string; value: SecurityEventType }> = [
     { name: "kick", value: "kick" },
@@ -90,25 +77,6 @@ export default {
                         .setName("enabled")
                         .setDescription("Enable security system")
                         .setRequired(true)
-                )
-        )
-        .addSubcommand((sub) =>
-            sub
-                .setName("channel-set")
-                .setDescription("Set audit/security channel")
-                .addStringOption((opt) =>
-                    opt
-                        .setName("type")
-                        .setDescription("Audit log type")
-                        .setRequired(true)
-                        .addChoices(...auditChannelChoices)
-                )
-                .addChannelOption((opt) =>
-                    opt
-                        .setName("channel")
-                        .setDescription("Target text channel")
-                        .setRequired(true)
-                        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
                 )
         )
         .addSubcommand((sub) =>
@@ -290,15 +258,6 @@ export default {
             config.enabled = interaction.options.getBoolean("enabled", true);
             const saved = await saveModerationSecurityConfig(interaction.guildId, config, interaction.user.id);
             await done(saved.enabled ? L("Security is now **on**.", "الحماية صارت **مفعّلة**.") : L("Security is now **off**.", "الحماية صارت **مقفلة**."));
-            return;
-        }
-
-        if (sub === "channel-set") {
-            const type = interaction.options.getString("type", true) as AuditChannelKey;
-            const channel = interaction.options.getChannel("channel", true);
-            config.settings.auditChannels[type] = channel.id;
-            await saveModerationSecurityConfig(interaction.guildId, config, interaction.user.id);
-            await done(L(`**${type}** logs now go to <#${channel.id}>.`, `لوقات **${type}** صارت تروح لـ <#${channel.id}>.`));
             return;
         }
 

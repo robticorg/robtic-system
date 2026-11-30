@@ -1,7 +1,6 @@
 export { getModerationSecurityConfig } from "./get-moderation-security-config";
 export { saveModerationSecurityConfig } from "./save-moderation-security-config";
 export { resolveLogChannel } from "./resolve-log-channel";
-export { sendAuditLog } from "./send-audit-log";
 export { sendSecurityAlert } from "./send-security-alert";
 export { isWhitelisted } from "./is-whitelisted";
 export { recordSecurityEvent } from "./record-security-event";

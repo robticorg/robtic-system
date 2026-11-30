@@ -8,6 +8,8 @@ import { createGuildQueue } from "@bot/utils/guild-queue";
 import { fetchInviteUses, getInviteUses, setInviteUses, forgetInviteUses } from "./utils/invite-use-cache";
 import { answerTicketQuery } from "./functions/answer-ticket-query";
 import { submitInviteJoin, submitInviteLeave } from "./functions/submit-invite-event";
+import { collectGateway } from "@bot/features/audit-log";
+import { inviteUsedPart } from "@bot/features/audit-log/map/server";
 import { parseTicketQuery } from "./utils/invite-format";
 import { createdByTicketBot, forgetTicketChannel, hasTicketName, rememberTicketChannel } from "./utils/ticket-channels";
 
@@ -82,6 +84,7 @@ export default [
                 const joinedAt = member.joinedAt ?? new Date();
 
                 Logger.debug(`Join ${member.id} in ${guildId}: ${used ? `${used.code} by ${used.inviterId}` : "unattributed"}`, CTX);
+                collectGateway(inviteUsedPart(guildId, member, used));
                 await submitInviteJoin(member.guild, member.id, used, joinedAt);
             }).catch(err => report(err, "record an invite join"));
         },

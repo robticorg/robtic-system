@@ -30,6 +30,7 @@ x-logging: &logging
 # The Vault (robtic-system) holds MONGODB_URI, REDIS_URL (required, never empty: without it each Gateway skips the
 # leadership lock and the primary and standby would both log in), INTERNAL_API_TOKEN, BOT_OWNER_ID,
 # STAFF_POINTS_API_TOKEN and the admin console's bot-settings database (ROBTIC_CONFIG_MONGO_URI, ROBTIC_CONFIG_KEY).
+# Audit log: AUDIT_MONGODB_URI (the audit_writer login for the robtic_audit database). Unset → events wait in the Redis stream.
 x-vault: &vault
   entrypoint: ["/vault/vault-run", "/usr/local/bin/docker-entrypoint.sh"]
   volumes:

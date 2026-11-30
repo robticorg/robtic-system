@@ -28,6 +28,7 @@ services:
     environment:
       # Overrides .env: inside the network the database is a service name.
       MONGODB_URI: mongodb://mongo:27017/robtic
+      AUDIT_MONGODB_URI: mongodb://mongo:27017/robtic_audit
       NODE_ENV: development
     depends_on:
       mongo:
