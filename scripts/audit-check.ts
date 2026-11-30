@@ -20,6 +20,9 @@ import { createBurstMerger } from "../apps/bot/src/features/audit-log/burst";
 import { handleAuditEvent } from "../apps/bot/src/features/audit-log/poster";
 import { migrateAuditChannels } from "../apps/bot/src/features/audit-log/migrate";
 import { securityEventFor } from "../apps/bot/src/features/audit-log/security-bridge";
+import { isUsableLogChannel, runGrouped } from "../apps/bot/src/features/audit-log/poster";
+import { connectWithRetry } from "../apps/worker/src/processors/audit-saver";
+import { collectGateway } from "../apps/bot/src/features/audit-log";
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -42,7 +45,7 @@ const T0 = new Date("2026-11-30T12:00:00.000Z");
     check("channels kept 30 days", auditExpiry("channels", T0).getTime() - T0.getTime() === 30 * DAY);
     check("messages kept 90 days", auditExpiry("messages", T0).getTime() - T0.getTime() === 90 * DAY);
 
-    check("id from audit entry", auditEventId({ guildId: "g", event: "channel_delete", auditEntryId: "9", target: { type: "channel", id: "c1", name: "x" }, at: T0 }) === "g:9");
+    check("id from audit entry", auditEventId({ guildId: "g", event: "channel_delete", auditEntryId: "9", target: { type: "channel", id: "c1", name: "x" }, at: T0 }) === "g:9:channel_delete");
     check("id without audit entry", auditEventId({ guildId: "g", event: "channel_delete", auditEntryId: null, target: { type: "channel", id: "c1", name: "x" }, at: T0 }) === `g:channel_delete:c1:${T0.getTime()}`);
     check("id without target", auditEventId({ guildId: "g", event: "guild_update", auditEntryId: null, target: null, at: T0 }) === `g:guild_update:-:${T0.getTime()}`);
 
@@ -168,7 +171,7 @@ function fakeStream() {
     c.audit(base({ actor, reason: "cleanup", auditEntryId: "77" }));
     check("gateway then audit → one event", out.length === 1, String(out.length));
     check("merged: actor from audit, changes from gateway", out[0]?.actor?.id === "u1" && out[0]?.changes.length === 1 && out[0]?.source === "both");
-    check("merged: id from the audit entry", out[0]?._id === "g:77" && out[0]?.category === "channels" && out[0]?.reason === "cleanup");
+    check("merged: id from the audit entry", out[0]?._id === "g:77:channel_delete" && out[0]?.category === "channels" && out[0]?.reason === "cleanup");
     check("merged: expiry set", out[0]!.expiresAt.getTime() - out[0]!.at.getTime() === 30 * DAY);
 
     out.length = 0;
@@ -259,7 +262,7 @@ function fakeStream() {
     const partialDelete = messageDeletePart({ id: "msg1", guildId: "g", channelId: "ch1", partial: true, content: null, author: null, attachments: null } as never);
     check("partial message delete → content not available", partialDelete !== null && partialDelete.extra.content === null);
     const fullDelete = messageDeletePart({ id: "msg1", guildId: "g", channelId: "ch1", partial: false, content: "hello", author: { id: "author1", username: "a", bot: false }, attachments: new Map() } as never);
-    check("message delete keeps text and author", fullDelete?.extra.content === "hello" && fullDelete?.matchKey === "g:message_delete:ch1:author1" && fullDelete?.actor?.id === "author1");
+    check("message delete keeps text and author", fullDelete?.extra.content === "hello" && fullDelete?.matchKey === "g:message_delete:ch1:author1" && fullDelete?.actor === null);
     const botDelete = messageDeletePart({ id: "m", guildId: null, channelId: "c", partial: false, content: "x", author: null, attachments: null } as never);
     check("DM delete ignored", botDelete === null);
 }
@@ -369,9 +372,9 @@ function fakeStream() {
         channel_create: "c6", channel_delete: "c7", role_update: "c8", generic: "G",
     };
     const m = migrateAuditChannels(all);
-    check("old channels → same events", m.events.member_join?.channelId === "c1" && m.events.role_update?.channelId === "c8" && m.events.channel_delete?.channelId === "c7");
+    check("old channels → same events", m.events.member_join?.channelId === "c1" && m.events.member_role_add?.channelId === "c8" && m.events.member_role_remove?.channelId === "c8" && m.events.channel_delete?.channelId === "c7");
     check("migrated events stay on", Object.values(m.events).every((e) => e?.enabled === true && e.design === null));
-    check("exactly 8 events migrated", Object.keys(m.events).length === 8);
+    check("exactly 9 events migrated (role_update is two)", Object.keys(m.events).length === 9);
     check("generic → defaults of the 5 old categories", ["channels", "roles", "members", "moderation", "messages"].every((c) => m.categories[c]?.channelId === "G") && Object.keys(m.categories).length === 5);
     const none = migrateAuditChannels({ member_join: "", member_leave: "", member_kick: "", member_ban: "", message_delete: "", channel_create: "", channel_delete: "", role_update: "", generic: "" });
     check("nothing set → nothing migrated", Object.keys(none.events).length === 0 && Object.keys(none.categories).length === 0);
@@ -382,6 +385,95 @@ function fakeStream() {
     check("no actor → no security event", securityEventFor(sampleEvent({ event: "channel_delete", actor: null })) === null);
     check("role given → role_grant", securityEventFor(sampleEvent({ event: "member_role_add", actor, target: { type: "member", id: "m1", name: "x" } }))?.event === "role_grant");
     check("unrelated event → none", securityEventFor(sampleEvent({ event: "emoji_create", actor })) === null);
+}
+
+/* ---------------------------------------------------------------- review fixes */
+{
+    const T = T0;
+    // 1. One audit entry → two events must not share an id.
+    const a1 = auditEventId({ guildId: "g", event: "member_role_add", auditEntryId: "9", target: null, at: T });
+    const a2 = auditEventId({ guildId: "g", event: "member_role_remove", auditEntryId: "9", target: null, at: T });
+    check("fix: parts of one entry get different ids", a1 !== a2 && a1 === "g:9:member_role_add", `${a1} ${a2}`);
+
+    // 2. A log channel in another server is refused.
+    check("fix: channel in another server is not usable", !isUsableLogChannel({ guildId: "other", isTextBased: () => true, send: () => {} }, "g"));
+    check("fix: channel in this server is usable", isUsableLogChannel({ guildId: "g", isTextBased: () => true, send: () => {} }, "g"));
+    check("fix: no channel is not usable", !isUsableLogChannel(null, "g"));
+
+    // 3. A partial delete pairs with the moderator's entry; a known author is not assumed to be the deleter.
+    {
+        let now = T0.getTime();
+        const timers: { at: number; fn: () => void; dead: boolean }[] = [];
+        const out: AuditEvent[] = [];
+        const c = createCorrelator({
+            windowMs: 3000, emit: (e) => out.push(e), now: () => now,
+            schedule: (fn, ms) => { const t = { at: now + ms, fn, dead: false }; timers.push(t); return t; },
+            cancel: (t) => { (t as { dead: boolean }).dead = true; },
+        });
+        const partial = messageDeletePart({ id: "m9", guildId: "g", channelId: "ch1", partial: true, content: null, author: null, attachments: null } as never)!;
+        c.gateway(partial);
+        const guild = { id: "g" };
+        const entry = { id: "77", action: AuditLogEvent.MessageDelete, executorId: "mod", executor: { id: "mod", username: "mod", bot: false }, targetId: "author1", target: { id: "author1" }, reason: null, changes: [], extra: { channel: { id: "ch1" }, count: 1 }, createdAt: T0 };
+        for (const p of fromAuditEntry(entry, guild)) c.audit(p);
+        now += 3000; for (const t of timers) if (!t.dead && t.at <= now) { t.dead = true; t.fn(); }
+        check("fix: partial delete + moderator entry → one event", out.length === 1 && out[0]?.actor?.id === "mod", `${out.length} ${out.map((e) => e.actor?.id).join()}`);
+        const full = messageDeletePart({ id: "m1", guildId: "g", channelId: "ch1", partial: false, content: "hi", author: { id: "a1", username: "a", bot: false }, attachments: new Map() } as never)!;
+        check("fix: delete without an entry has no assumed deleter", full.actor === null && full.extra.authorId === "a1");
+    }
+
+    // 4. The saver's database connection is retried until it works.
+    {
+        let tries = 0;
+        const waits: number[] = [];
+        const col = await connectWithRetry(async () => { tries++; if (tries < 3) throw new Error("down"); return "ok"; }, { sleep: async (ms) => { waits.push(ms); } });
+        check("fix: audit DB connect retries with backoff", col === "ok" && tries === 3 && waits.join() === "1000,2000", waits.join());
+    }
+
+    // 5. The bot's own actions don't count against it in /security.
+    const botActor = { id: "BOT", name: "Robtic", isBot: true };
+    check("fix: actions by the bot itself are not counted", securityEventFor(sampleEvent({ event: "member_kick", actor: botActor }), "BOT") === null);
+    check("fix: other actors still counted", securityEventFor(sampleEvent({ event: "member_kick", actor: { id: "u1", name: "m", isBot: false } }), "BOT") !== null);
+
+    // 6. A broken destination isn't retried on every event (invalid-request limit).
+    {
+        let posts = 0;
+        let t = 0;
+        const deps = (broken: Record<string, string>) => ({
+            settings: async () => ({ guildId: "g", categories: { channels: { channelId: "L", design: null } }, events: {}, broken }),
+            loggingOn: async () => true, guildName: () => "G", now: () => t,
+            post: async () => { posts++; throw Object.assign(new Error("Missing Permissions"), { code: 50013 }); },
+            markBroken: async () => {}, clearBroken: async () => {},
+            push: (channelId: string, e: AuditEvent, send: (c: string, e: AuditEvent) => Promise<void>) => send(channelId, e),
+        });
+        const ev = sampleEvent({ event: "channel_update", guildId: "gb" });
+        await handleAuditEvent(ev, deps({ channels: "no_permission" }));
+        await handleAuditEvent(ev, deps({ channels: "no_permission" }));
+        check("fix: broken channel tried once, then skipped", posts === 1, String(posts));
+        t += 5 * 60_000;
+        await handleAuditEvent(ev, deps({ channels: "no_permission" }));
+        check("fix: broken channel retried after 5 minutes", posts === 2, String(posts));
+    }
+
+    // 7. Servers are handled side by side, each in order.
+    {
+        const order: string[] = [];
+        let active = 0;
+        let peak = 0;
+        await runGrouped([{ g: "a", n: 1 }, { g: "b", n: 1 }, { g: "a", n: 2 }, { g: "c", n: 1 }], (x) => x.g, 2, async (x) => {
+            active++; peak = Math.max(peak, active); await new Promise((r) => setTimeout(r, 5)); order.push(`${x.g}${x.n}`); active--;
+        });
+        check("fix: per-server order kept", order.indexOf("a1") < order.indexOf("a2"));
+        check("fix: servers run concurrently, capped", peak === 2, String(peak));
+    }
+
+    // Migration: the old role_update log was the member role change log.
+    const mig = migrateAuditChannels({ role_update: "c8" });
+    check("fix: old role_update → role given/removed", mig.events.member_role_add?.channelId === "c8" && mig.events.member_role_remove?.channelId === "c8" && !mig.events.role_update);
+
+    // A mapper that throws never escapes the listener.
+    let escaped = false;
+    try { collectGateway(() => { throw new Error("odd partial"); }); } catch { escaped = true; }
+    check("fix: a throwing mapper is contained", !escaped);
 }
 
 console.log(failures ? `\n${failures} failed` : "\nall passed");

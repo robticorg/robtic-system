@@ -37,21 +37,27 @@ function start(): Correlator {
     return correlator;
 }
 
-/** A gateway event's part (or parts). Never throws: logging must never break the event it describes. */
-export function collectGateway(parts: AuditPart | AuditPart[] | null | undefined): void {
+type Parts = AuditPart | AuditPart[] | null | undefined;
+
+/**
+ * A gateway event's part (or parts), or a function making them. Pass the function, so a mapper that throws on an odd
+ * partial is caught here too. Never throws: logging must never break the event it describes.
+ */
+export function collectGateway(parts: Parts | (() => Parts)): void {
     try {
         const c = start();
-        for (const p of [parts ?? []].flat()) if (p.guildId) c.gateway(p);
+        const list = typeof parts === "function" ? parts() : parts;
+        for (const p of [list ?? []].flat()) if (p.guildId) c.gateway(p);
     } catch (err) {
         Logger.error(`Audit log: could not collect an event: ${String(err)}`, CTX);
     }
 }
 
-/** An audit-log entry's parts. */
-export function collectAudit(parts: AuditPart[]): void {
+/** An audit-log entry's parts (or a function making them). */
+export function collectAudit(parts: AuditPart[] | (() => AuditPart[])): void {
     try {
         const c = start();
-        for (const p of parts) c.audit(p);
+        for (const p of typeof parts === "function" ? parts() : parts) c.audit(p);
     } catch (err) {
         Logger.error(`Audit log: could not collect an audit entry: ${String(err)}`, CTX);
     }

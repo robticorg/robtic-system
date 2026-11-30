@@ -21,11 +21,30 @@ const BROKEN_CODES: Record<number, string> = { 10003: "channel_missing", 50001: 
 
 type Send = (channelId: string, e: AuditEvent) => Promise<void>;
 
+/** After a destination failed, it's tried again at most this often (each failure is an invalid request to Discord). */
+export const BROKEN_RETRY_MS = 5 * 60_000;
+const lastBrokenTry = new Map<string, number>();
+
+/** A log channel the bot may post a server's events in: text-based and in that same server. */
+export function isUsableLogChannel(channel: { guildId?: string | null; isTextBased?: () => boolean; send?: unknown } | null | undefined, guildId: string): boolean {
+    return Boolean(channel && channel.guildId === guildId && typeof channel.send === "function" && channel.isTextBased?.());
+}
+
+/** Runs `fn` over items, the items of one group in order, up to `limit` groups at once. */
+export async function runGrouped<T>(items: T[], groupOf: (x: T) => string, limit: number, fn: (x: T) => Promise<void>): Promise<void> {
+    const groups = new Map<string, T[]>();
+    for (const x of items) groups.set(groupOf(x), [...(groups.get(groupOf(x)) ?? []), x]);
+    const queue = [...groups.values()];
+    const worker = async () => { for (let g = queue.shift(); g; g = queue.shift()) for (const x of g) await fn(x); };
+    await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, worker));
+}
+
 export interface PosterDeps {
     settings(guildId: string): Promise<AuditLogSettingsDoc>;
     loggingOn(guildId: string): Promise<boolean>;
     guildName(guildId: string): string;
-    post(channelId: string, payload: MessageCreateOptions): Promise<void>;
+    now?: () => number;
+    post(channelId: string, payload: MessageCreateOptions, guildId: string): Promise<void>;
     markBroken(guildId: string, key: string, reason: string): Promise<void>;
     clearBroken(guildId: string, key: string): Promise<void>;
     /** The burst merger: sends now, or holds the event for a summary. */
@@ -40,12 +59,20 @@ export async function handleAuditEvent(e: AuditEvent, deps: PosterDeps): Promise
         if (!dest) return;
         // The setting to blame when the channel fails: the event's own channel if it has one, else its category's.
         const owner = settings.events[e.event]?.channelId ? e.event : e.category;
+        // A destination known to be broken is retried only every few minutes, not on every event.
+        if (settings.broken[owner]) {
+            const key = `${e.guildId}:${owner}`;
+            const now = (deps.now ?? Date.now)();
+            const last = lastBrokenTry.get(key);
+            if (last !== undefined && now - last < BROKEN_RETRY_MS) return;
+            lastBrokenTry.set(key, now);
+        }
         await deps.push(dest.channelId, e, async (channelId, ev) => {
             const payload = renderAuditMessage(ev, dest.design, deps.guildName(ev.guildId));
             if (!payload) return;
             try {
-                await deps.post(channelId, payload);
-                if (settings.broken[owner]) await deps.clearBroken(ev.guildId, owner);
+                await deps.post(channelId, payload, ev.guildId);
+                if (settings.broken[owner]) { lastBrokenTry.delete(`${ev.guildId}:${owner}`); await deps.clearBroken(ev.guildId, owner); }
             } catch (err) {
                 const reason = BROKEN_CODES[(err as { code?: number }).code ?? 0];
                 if (reason) await deps.markBroken(ev.guildId, owner, reason);
@@ -84,15 +111,16 @@ function serverLogChannel(event: string): string | null {
 export function startAuditPoster(client: Client): { stop(): Promise<void> } {
     const redis = new IORedis({ ...redisConnection(), lazyConnect: false } as never);
     const stream = streamClient(redis);
-    const post = async (channelId: string, payload: MessageCreateOptions) => {
+    // Only a channel of the event's own server: a channel id from another server counts as missing.
+    const post = async (channelId: string, payload: MessageCreateOptions, guildId: string) => {
         const channel = await client.channels.fetch(channelId).catch(() => null);
-        if (!channel || !("send" in channel) || !channel.isTextBased()) throw Object.assign(new Error("Unknown Channel"), { code: 10003 });
-        await channel.send(payload);
+        if (!isUsableLogChannel(channel as never, guildId)) throw Object.assign(new Error("Unknown Channel"), { code: 10003 });
+        await (channel as unknown as { send(p: MessageCreateOptions): Promise<unknown> }).send(payload);
     };
     const burst = createBurstMerger({
         limit: 5,
         windowMs: 5_000,
-        sendSummary: (channelId, events) => inGuildLang(events[0]!.guildId, () => post(channelId, summaryPayload(events))).catch(() => {}),
+        sendSummary: (channelId, events) => inGuildLang(events[0]!.guildId, () => post(channelId, summaryPayload(events), events[0]!.guildId)).catch(() => {}),
     });
     const deps: PosterDeps = {
         settings: (g) => AuditLogSettingsRepository.get(g),
@@ -112,7 +140,8 @@ export function startAuditPoster(client: Client): { stop(): Promise<void> } {
         while (running) {
             try {
                 const batch = await readAuditBatch(stream, AUDIT_GROUPS.poster, consumer, 50, 2_000);
-                for (const { event } of batch) {
+                // Servers side by side (a slow, rate-limited channel holds up only its own server), each in order.
+                await runGrouped(batch, (b) => b.event.guildId, 10, async ({ event }) => {
                     await inGuildLang(event.guildId, () => handleAuditEvent(event, deps));
                     const central = serverLogChannel(event.event);
                     if (central) {
@@ -120,7 +149,7 @@ export function startAuditPoster(client: Client): { stop(): Promise<void> } {
                         const embed = (payload?.embeds?.[0] ?? null) as Parameters<typeof EmbedBuilder.from>[0] | null;
                         if (embed) await sendToServerLog(client, event.guildId, central, EmbedBuilder.from(embed)).catch(() => {});
                     }
-                }
+                });
                 await ackAudit(stream, AUDIT_GROUPS.poster, batch.map((b) => b.id));
             } catch (err) {
                 Logger.warn(`Audit poster: ${(err as Error).message}`, CTX);

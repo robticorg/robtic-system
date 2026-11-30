@@ -18,17 +18,19 @@ const filesOf = (m: MessageLike) => (m.attachments ? [...m.attachments.values()]
 
 /**
  * A deleted message. Paired with its audit entry on channel + author (Discord's entry targets the author), so a
- * moderator's delete gets "deleted by"; a self-delete has no entry and the author stays the actor.
+ * moderator's delete gets "deleted by". Without an entry the deleter is unknown (actor null): it may be a self-delete, or
+ * a repeat delete Discord folded into an older entry. The author is in `extra`. A message the bot never had (no author)
+ * pairs on the channel alone.
  */
 export function messageDeletePart(m: MessageLike): AuditPart | null {
     if (!m.guildId) return null;
     if (m.author?.bot) return null; // the bot's own and other bots' messages would flood the log
     const authorId = m.author?.id ?? null;
     return part(m.guildId, "message_delete", target("message", m.id), {
-        actor: actorOf(m.author),
         channelId: m.channelId,
         extra: { content: textOf(m), attachments: filesOf(m), authorId, authorName: m.author?.username ?? null },
         matchKey: `${m.guildId}:message_delete:${m.channelId}:${authorId ?? "-"}`,
+        ...(authorId ? {} : { fallbackKey: `${m.guildId}:message_delete:${m.channelId}` }),
     });
 }
 

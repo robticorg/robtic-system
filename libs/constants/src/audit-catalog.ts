@@ -154,9 +154,9 @@ export function auditExpiry(category: AuditCategory, at: Date): Date {
     return new Date(at.getTime() + days * DAY_MS);
 }
 
-/** `<guildId>:<auditEntryId>` when Discord gave one, else `<guildId>:<event>:<targetId|->:<ms>`. */
+/** `<guildId>:<auditEntryId>:<event>` when Discord gave one (one entry can be several events: a role swap), else `<guildId>:<event>:<targetId|->:<ms>`. */
 export function auditEventId(e: { guildId: string; event: string; auditEntryId: string | null; target: AuditTarget | null; at: Date }): string {
-    if (e.auditEntryId) return `${e.guildId}:${e.auditEntryId}`;
+    if (e.auditEntryId) return `${e.guildId}:${e.auditEntryId}:${e.event}`;
     return `${e.guildId}:${e.event}:${e.target?.id ?? "-"}:${e.at.getTime()}`;
 }
 

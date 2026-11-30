@@ -51,3 +51,21 @@ export function startAuditSaver(client: StreamClient, store: AuditStore, consume
     })();
     return { async stop() { running = false; await loop.catch(() => {}); } };
 }
+
+/**
+ * Connects, retrying with backoff (1 s, 2 s, 4 s … up to a minute) until it works: a database that is down when the
+ * worker starts must not leave the saver off for good while events pile up in the stream.
+ */
+export async function connectWithRetry<T>(connect: () => Promise<T>, opts: { sleep?: (ms: number) => Promise<void>; onError?: (err: unknown, waitMs: number) => void } = {}): Promise<T> {
+    const sleep = opts.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
+    let wait = 1_000;
+    for (;;) {
+        try {
+            return await connect();
+        } catch (err) {
+            opts.onError?.(err, wait);
+            await sleep(wait);
+            wait = Math.min(wait * 2, 60_000);
+        }
+    }
+}

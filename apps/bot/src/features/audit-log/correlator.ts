@@ -5,7 +5,11 @@ import type { AuditEvent } from "@typings/audit-event";
  * One half of an event, before merging: what a gateway event or an audit-log entry said about an action.
  * `matchKey` pairs the two halves; the mapper that builds the part decides it (usually `<guild>:<event>:<targetId>`).
  */
-export type AuditPart = Omit<AuditEvent, "_id" | "expiresAt" | "bot" | "category" | "source"> & { matchKey: string };
+export type AuditPart = Omit<AuditEvent, "_id" | "expiresAt" | "bot" | "category" | "source"> & {
+    matchKey: string;
+    /** A looser key, tried when nothing waits under `matchKey` (a deleted message the bot never had: author unknown). */
+    fallbackKey?: string;
+};
 
 type Kind = "gateway" | "audit";
 interface Waiting { kind: Kind; part: AuditPart; timer: unknown }
@@ -72,6 +76,14 @@ export function createCorrelator(opts: {
             cancel(other.timer);
             waiting.delete(p.matchKey);
             return kind === "gateway" ? finish(p, other.part) : finish(other.part, p);
+        }
+        if (!other && p.fallbackKey) {
+            const loose = [...waiting].find(([, w]) => w.kind !== kind && w.part.fallbackKey === p.fallbackKey);
+            if (loose) {
+                cancel(loose[1].timer);
+                waiting.delete(loose[0]);
+                return kind === "gateway" ? finish(p, loose[1].part) : finish(loose[1].part, p);
+            }
         }
         if (other) {
             // A second half of the same kind: the first one won't get a partner now.

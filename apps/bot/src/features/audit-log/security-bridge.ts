@@ -16,9 +16,10 @@ const SECURITY_EVENTS: Record<string, SecurityEventType> = {
 };
 
 /** The security-rule event for an audit event, when it's one the rules count and we know who did it. */
-export function securityEventFor(e: AuditEvent): { event: SecurityEventType; executorId: string; targetId: string | undefined } | null {
+export function securityEventFor(e: AuditEvent, botId?: string | null): { event: SecurityEventType; executorId: string; targetId: string | undefined } | null {
     const event = SECURITY_EVENTS[e.event];
-    if (!event || !e.actor) return null;
+    // The bot's own actions (/kick, /ban, /role) are recorded by those commands with the real moderator.
+    if (!event || !e.actor || (botId && e.actor.id === botId)) return null;
     return { event, executorId: e.actor.id, targetId: e.target?.id };
 }
 
@@ -28,7 +29,7 @@ export function securityEventFor(e: AuditEvent): { event: SecurityEventType; exe
  */
 export function startSecurityBridge(client: Client): () => void {
     return onAuditEvent((e) => {
-        const s = securityEventFor(e);
+        const s = securityEventFor(e, client.user?.id);
         if (!s) return;
         const guild = client.guilds.cache.get(e.guildId);
         if (!guild) return;

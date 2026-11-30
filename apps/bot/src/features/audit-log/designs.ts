@@ -110,6 +110,7 @@ export function renderAuditMessage(e: AuditEvent, design: AnnounceDesign | null,
     const fields = (embed.fields ?? []).map((f) => ({ ...f, value: fill(f.value) })).filter((f) => f.value.trim());
     const extra: { name: string; value: string; inline: boolean }[] = [];
     if (e.channelId && e.category !== "channels") extra.push({ name: L("Channel", "الروم"), value: `<#${e.channelId}>`, inline: true });
+    if (e.category === "messages" && typeof e.extra.authorId === "string") extra.push({ name: L("Author", "الكاتب"), value: `<@${e.extra.authorId}>`, inline: true });
     if (e.event === "message_update" && typeof e.extra.before === "string") extra.push({ name: L("Before", "قبل"), value: clip(e.extra.before, 1000), inline: false });
     return designPayload({ format: "embed", embed: { ...embed, description: fill(embed.description ?? ""), fields: [...fields, ...extra] } }, (s) => s, { parse: [] });
 }

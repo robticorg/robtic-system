@@ -158,7 +158,7 @@ export function fromAuditEntry(raw: unknown, guild: { id: string }): AuditPart[]
             return [part(g, "voice_move_by", channelId ? target("channel", channelId) : null, { ...base, channelId, extra: { count: Number(extra.count ?? 1) } })];
         case AuditLogEvent.MessageDelete: {
             const t = tgt();
-            return [part(g, "message_delete", t, { ...base, channelId, extra: { count: Number(extra.count ?? 1) }, matchKey: `${g}:message_delete:${channelId ?? "-"}:${entry.targetId ?? "-"}` })];
+            return [part(g, "message_delete", t, { ...base, channelId, extra: { count: Number(extra.count ?? 1), authorId: entry.targetId }, matchKey: `${g}:message_delete:${channelId ?? "-"}:${entry.targetId ?? "-"}`, fallbackKey: `${g}:message_delete:${channelId ?? "-"}` })];
         }
         case AuditLogEvent.MessageBulkDelete:
             return [part(g, "message_bulk_delete", tgt(), { ...base, channelId: entry.targetId, extra: { count: Number(extra.count ?? 0) } })];
