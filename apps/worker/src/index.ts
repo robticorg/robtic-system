@@ -1,4 +1,8 @@
 import { writeFile } from "node:fs/promises";
+import { hostname } from "node:os";
+import IORedis from "ioredis";
+import { closeAuditDb, connectAuditDb } from "@database/audit-db";
+import { startAuditSaver } from "./processors/audit-saver";
 import { Worker, type Job, type WorkerOptions } from "bullmq";
 import mongoose from "mongoose";
 import { connectDatabase } from "@database/connection";
@@ -22,6 +26,7 @@ import {
     redisConnection,
     reportGatewayConflict,
     setComboPartners,
+    streamClient,
     type ActivityFlushJob,
     type ComboMessageJob,
     type InviteJob,
@@ -180,6 +185,25 @@ const beat = () => {
 };
 beat();
 const heartbeat = setInterval(beat, 15_000);
+
+/**
+ * Audit log saver: reads the `audit:events` stream (not a BullMQ queue) and writes batches into the robtic_audit
+ * database. Without AUDIT_MONGODB_URI it doesn't start and the events wait in the stream until it does.
+ */
+let auditSaver: { stop(): Promise<void> } | null = null;
+if (process.env.AUDIT_MONGODB_URI) {
+    try {
+        const events = await connectAuditDb(process.env.AUDIT_MONGODB_URI);
+        const redis = new IORedis({ ...redisConnection(), lazyConnect: false } as never);
+        auditSaver = startAuditSaver(streamClient(redis), { insertMany: async (docs) => { await events.insertMany(docs, { ordered: false }); } }, `worker-${hostname()}-${process.pid}`);
+        onShutdown("audit-saver", async () => { await auditSaver?.stop(); redis.disconnect(); await closeAuditDb(); });
+        Logger.success("Audit log saver running", SERVICE);
+    } catch (err) {
+        Logger.error(`Audit log saver did not start: ${(err as Error).message}`, SERVICE);
+    }
+} else {
+    Logger.warn("AUDIT_MONGODB_URI is not set — server events stay in the Redis stream until it is", SERVICE);
+}
 
 // Stop taking jobs and let running ones finish, then close Redis and Mongo.
 onShutdown("workers", () => { clearInterval(heartbeat); return Promise.all(workers.map(w => w.close())); });

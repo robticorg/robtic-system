@@ -11,6 +11,7 @@ import { diffFields, permissionDiff } from "../apps/bot/src/features/audit-log/d
 import { AUDIT_ACTIONS, fromAuditEntry } from "../apps/bot/src/features/audit-log/map/audit-entry";
 import { memberUpdateParts } from "../apps/bot/src/features/audit-log/map/members";
 import { messageDeletePart } from "../apps/bot/src/features/audit-log/map/messages";
+import { saveAuditBatch } from "../apps/worker/src/processors/audit-saver";
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -253,6 +254,30 @@ function fakeStream() {
     check("message delete keeps text and author", fullDelete?.extra.content === "hello" && fullDelete?.matchKey === "g:message_delete:ch1:author1" && fullDelete?.actor?.id === "author1");
     const botDelete = messageDeletePart({ id: "m", guildId: null, channelId: "c", partial: false, content: "x", author: null, attachments: null } as never);
     check("DM delete ignored", botDelete === null);
+}
+
+/* ---------------------------------------------------------------- saver */
+{
+    const batch = [1, 2, 3].map((i) => ({ id: `${i}-0`, event: sampleEvent({ _id: `g:${i}` }) }));
+    const saved: AuditEvent[][] = [];
+    const ok = await saveAuditBatch(batch, { insertMany: async (docs) => { saved.push(docs); } });
+    check("saver acks every saved event", ok.join() === "1-0,2-0,3-0" && saved[0]?.length === 3);
+
+    const dup = Object.assign(new Error("E11000 duplicate key"), { name: "MongoBulkWriteError", code: 11000, writeErrors: [{ code: 11000 }, { code: 11000 }] });
+    const okDup = await saveAuditBatch(batch, { insertMany: async () => { throw dup; } });
+    check("already-saved events still ack (redelivery is harmless)", okDup.length === 3);
+
+    let threw = false;
+    try {
+        await saveAuditBatch(batch, { insertMany: async () => { throw Object.assign(new Error("connection reset"), { name: "MongoNetworkError" }); } });
+    } catch { threw = true; }
+    check("database down: nothing acked, error rises for backoff", threw);
+
+    const mixed = Object.assign(new Error("bulk"), { name: "MongoBulkWriteError", code: 11000, writeErrors: [{ code: 11000 }, { code: 121 }] });
+    let threwMixed = false;
+    try { await saveAuditBatch(batch, { insertMany: async () => { throw mixed; } }); } catch { threwMixed = true; }
+    check("a non-duplicate write error is not swallowed", threwMixed);
+    check("empty batch is a no-op", (await saveAuditBatch([], { insertMany: async () => { throw new Error("should not be called"); } })).length === 0);
 }
 
 console.log(failures ? `\n${failures} failed` : "\nall passed");
