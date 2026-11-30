@@ -60,3 +60,4 @@ export { GuildPanel, type IGuildPanel } from "./GuildPanel";
 export { GuildHourlyStat, type IGuildHourlyStat } from "./GuildHourlyStat";
 export { PunishRequest, type IPunishRequest } from "./PunishRequest";
 export { WelcomeSettings, type IWelcomeSettings, type WelcomeMessageDoc, type WelcomeCardDoc } from "./WelcomeSettings";
+export { AuditLogSettings, type IAuditLogSettings, type AuditLogSettingsDoc, type AuditCategorySettingsDoc, type AuditEventSettingsDoc } from "./AuditLogSettings";

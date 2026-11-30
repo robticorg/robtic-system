@@ -51,3 +51,4 @@ export * from "./GuildPanelRepository";
 export * from "./GuildHourlyStatRepository";
 export * from "./PunishRequestRepository";
 export * from "./WelcomeSettingsRepository";
+export { AuditLogSettingsRepository } from "./AuditLogSettingsRepository";

@@ -12,6 +12,12 @@ import { AUDIT_ACTIONS, fromAuditEntry } from "../apps/bot/src/features/audit-lo
 import { memberUpdateParts } from "../apps/bot/src/features/audit-log/map/members";
 import { messageDeletePart } from "../apps/bot/src/features/audit-log/map/messages";
 import { saveAuditBatch } from "../apps/worker/src/processors/audit-saver";
+import type { AuditLogSettingsDoc } from "@database/models/AuditLogSettings";
+import type { AnnounceDesign } from "../apps/bot/src/utils/announce-design";
+import { resolveDestination } from "../apps/bot/src/features/audit-log/destination";
+import { auditPlaceholders, defaultAuditDesign, renderAuditMessage } from "../apps/bot/src/features/audit-log/designs";
+import { createBurstMerger } from "../apps/bot/src/features/audit-log/burst";
+import { handleAuditEvent } from "../apps/bot/src/features/audit-log/poster";
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -278,6 +284,80 @@ function fakeStream() {
     try { await saveAuditBatch(batch, { insertMany: async () => { throw mixed; } }); } catch { threwMixed = true; }
     check("a non-duplicate write error is not swallowed", threwMixed);
     check("empty batch is a no-op", (await saveAuditBatch([], { insertMany: async () => { throw new Error("should not be called"); } })).length === 0);
+}
+
+/* ---------------------------------------------------------------- settings, designs, poster */
+{
+    const ev = sampleEvent({ event: "channel_update", category: "channels", changes: [{ key: "name", before: "general", after: "chat" }] });
+    const settings = (over: Partial<AuditLogSettingsDoc> = {}): AuditLogSettingsDoc => ({ guildId: "g", categories: {}, events: {}, broken: {}, ...over });
+    const embedDesign: AnnounceDesign = { format: "embed", embed: { title: "custom {event}" } };
+    const catDesign: AnnounceDesign = { format: "embed", embed: { title: "cat {event}" } };
+
+    check("Logs off → not posted", resolveDestination(settings({ categories: { channels: { channelId: "L", design: null } } }), false, ev) === null);
+    check("no channel anywhere → not posted", resolveDestination(settings(), true, ev) === null);
+    check("category channel used by default", resolveDestination(settings({ categories: { channels: { channelId: "L", design: null } } }), true, ev)?.channelId === "L");
+    check("event channel wins over category", resolveDestination(settings({ categories: { channels: { channelId: "L", design: null } }, events: { channel_update: { enabled: true, channelId: "E", design: null } } }), true, ev)?.channelId === "E");
+    check("event turned off → not posted", resolveDestination(settings({ categories: { channels: { channelId: "L", design: null } }, events: { channel_update: { enabled: false, channelId: null, design: null } } }), true, ev) === null);
+    check("event design wins over category design", resolveDestination(settings({ categories: { channels: { channelId: "L", design: catDesign } }, events: { channel_update: { enabled: true, channelId: null, design: embedDesign } } }), true, ev)?.design === embedDesign);
+    check("category design used when event has none", resolveDestination(settings({ categories: { channels: { channelId: "L", design: catDesign } } }), true, ev)?.design === catDesign);
+
+    const ph = auditPlaceholders(ev, "Guild");
+    check("{changes} spells out the change", ph["{changes}"]!.includes("general") && ph["{changes}"]!.includes("chat"), ph["{changes}"]);
+    check("{reason} empty when none", ph["{reason}"] === "");
+    check("{server} is the server name", ph["{server}"] === "Guild");
+    const permEv = sampleEvent({ event: "role_update", category: "roles", changes: [{ key: "permissions", before: ["BanMembers"], after: ["KickMembers"] }] });
+    const pc = auditPlaceholders(permEv, "G")["{changes}"]!;
+    check("permission changes read + / −", pc.includes("+ KickMembers") && pc.includes("− BanMembers"), pc);
+
+    const huge = sampleEvent({ event: "message_delete", category: "messages", extra: { content: "z".repeat(10_000) } });
+    const msg = renderAuditMessage(huge, null, "G") as { embeds?: { description?: string; fields?: { value: string }[]; title?: string }[] };
+    const size = JSON.stringify(msg.embeds ?? []).length;
+    check("built-in design renders an embed", Boolean(msg.embeds?.length));
+    check("a huge message stays under Discord's limits", size < 6000, String(size));
+    const custom = renderAuditMessage(ev, embedDesign, "G") as { embeds?: { title?: string }[] };
+    check("custom design is used and filled", custom.embeds?.[0]?.title === "custom Channel updated", custom.embeds?.[0]?.title);
+    check("every category has a default design", AUDIT_CATEGORIES.every((c) => defaultAuditDesign(c).format === "embed"));
+
+    let now2 = 0;
+    const timers2: { at: number; fn: () => void }[] = [];
+    const sent: string[] = [];
+    const burst = createBurstMerger({
+        limit: 5, windowMs: 5000, now: () => now2,
+        schedule: (fn, ms) => { timers2.push({ at: now2 + ms, fn }); },
+        sendSummary: (_c, events) => { sent.push(`summary:${events.length}`); },
+    });
+    const pushOne = (e: AuditEvent) => { if (burst.push("L", e)) sent.push(`one:${e._id}`); };
+    for (let i = 0; i < 12; i++) { pushOne(sampleEvent({ _id: `g:${i}` })); now2 += 100; }
+    check("burst: first 5 sent one by one", sent.filter((s) => s.startsWith("one:")).length === 5);
+    now2 = 5000;
+    for (const t of timers2.splice(0)) if (t.at <= now2) t.fn();
+    check("burst: the rest become one summary of 7", sent.at(-1) === "summary:7", sent.join(","));
+    now2 = 20_000;
+    pushOne(sampleEvent({ _id: "g:later" }));
+    check("burst: quiet again → sent normally", sent.at(-1) === "one:g:later");
+
+    const broken: string[] = [];
+    await handleAuditEvent(ev, {
+        settings: async () => settings({ categories: { channels: { channelId: "gone", design: null } } }),
+        loggingOn: async () => true,
+        guildName: () => "G",
+        post: async () => { throw Object.assign(new Error("Unknown Channel"), { code: 10003 }); },
+        markBroken: async (_g, key, reason) => { broken.push(`${key}:${reason}`); },
+        clearBroken: async () => {},
+        push: (channelId, e, send) => send(channelId, e),
+    });
+    check("deleted log channel → setting marked broken", broken.length === 1 && broken[0]!.startsWith("channels:"), broken.join());
+
+    let posted = 0;
+    await handleAuditEvent(ev, {
+        settings: async () => settings({ categories: { channels: { channelId: "L", design: null } } }),
+        loggingOn: async () => false,
+        guildName: () => "G",
+        post: async () => { posted++; },
+        markBroken: async () => {}, clearBroken: async () => {},
+        push: (channelId, e, send) => send(channelId, e),
+    });
+    check("Logs off → nothing posted", posted === 0);
 }
 
 console.log(failures ? `\n${failures} failed` : "\nall passed");
