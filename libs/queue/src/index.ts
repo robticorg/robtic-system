@@ -30,3 +30,4 @@ export {
     SPLIT_BRAIN_KEYS,
     type GatewayConflict,
 } from "./split-brain";
+export { AUDIT_STREAM, AUDIT_GROUPS, AUDIT_STREAM_MAXLEN, AUDIT_RECLAIM_IDLE_MS, streamClient, createAuditProducer, ensureAuditGroups, readAuditBatch, ackAudit, type StreamClient, type AuditProducer, type AuditGroup } from "./audit-stream";

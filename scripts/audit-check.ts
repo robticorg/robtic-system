@@ -3,6 +3,8 @@
  */
 import "./_english";
 import { AUDIT_CATEGORIES, AUDIT_EVENTS, auditEventId, auditExpiry, capExtra } from "@constants";
+import type { AuditEvent } from "@typings/audit-event";
+import { AUDIT_STREAM, ackAudit, createAuditProducer, ensureAuditGroups, readAuditBatch, type StreamClient } from "@queue";
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -36,6 +38,98 @@ const T0 = new Date("2026-11-30T12:00:00.000Z");
     check("small extra untouched", JSON.stringify(capExtra({ a: "b" })) === JSON.stringify({ a: "b" }));
     const many = capExtra({ messages: Array.from({ length: 200 }, (_, i) => ({ id: String(i), content: "y".repeat(200) })) });
     check("big arrays also fit", new TextEncoder().encode(JSON.stringify(many)).length <= 8192);
+}
+
+/* ---------------------------------------------------------------- Redis stream */
+function sampleEvent(over: Partial<AuditEvent> = {}): AuditEvent {
+    return {
+        _id: "g:1", guildId: "g", bot: "system", category: "channels", event: "channel_delete", at: T0, expiresAt: auditExpiry("channels", T0),
+        actor: null, target: { type: "channel", id: "c1", name: "general" }, channelId: null, changes: [], reason: null, auditEntryId: "1",
+        source: "audit", extra: {}, ...over,
+    };
+}
+
+/** An in-memory Redis stream with consumer groups: enough of XADD / XGROUP / XREADGROUP / XACK / XAUTOCLAIM. */
+function fakeStream() {
+    const entries: { id: string; fields: string[] }[] = [];
+    const groups = new Map<string, { last: number; pending: Map<string, number> }>();
+    let seq = 0;
+    let down = false;
+    const guard = () => { if (down) throw new Error("ECONNREFUSED"); };
+    const num = (id: string) => Number(id.split("-")[0]);
+    const client: StreamClient = {
+        async xadd(...args) { guard(); const star = args.indexOf("*"); const id = `${++seq}-0`; entries.push({ id, fields: args.slice(star + 1).map(String) }); return id; },
+        async xgroup(...args) { guard(); const group = String(args[2]); if (groups.has(group)) throw new Error("BUSYGROUP Consumer Group name already exists"); groups.set(group, { last: 0, pending: new Map() }); return "OK"; },
+        async xreadgroup(...args) {
+            guard();
+            const g = groups.get(String(args[1]))!;
+            const count = Number(args[args.indexOf("COUNT") + 1]);
+            const fresh = entries.filter((e) => num(e.id) > g.last).slice(0, count);
+            if (!fresh.length) return null;
+            for (const e of fresh) g.pending.set(e.id, 0);
+            g.last = num(fresh.at(-1)!.id);
+            return [[AUDIT_STREAM, fresh.map((e) => [e.id, e.fields])]];
+        },
+        async xack(...args) { guard(); const g = groups.get(String(args[1]))!; let n = 0; for (const id of args.slice(2)) if (g.pending.delete(String(id))) n++; return n; },
+        async xautoclaim(...args) {
+            guard();
+            const g = groups.get(String(args[1]))!;
+            const stale = [...g.pending.entries()].filter(([, idle]) => idle >= 60_000).map(([id]) => entries.find((e) => e.id === id)!);
+            for (const e of stale) g.pending.set(e.id, 0);
+            return ["0-0", stale.map((e) => [e.id, e.fields]), []];
+        },
+    };
+    const age = (group: string, ms: number) => { const p = groups.get(group)!.pending; for (const k of p.keys()) p.set(k, ms); };
+    return { client, entries, groups, setDown: (v: boolean) => { down = v; }, age };
+}
+
+{
+    const f = fakeStream();
+    const producer = createAuditProducer(f.client, { retryMs: 0 });
+    producer.append(sampleEvent({ _id: "g:1" }));
+    producer.append(sampleEvent({ _id: "g:2" }));
+    producer.append(sampleEvent({ _id: "g:3" }));
+    await producer.flush();
+    check("append writes to the stream", f.entries.length === 3, String(f.entries.length));
+    check("payload is under field data", f.entries[0]!.fields[0] === "data" && JSON.parse(f.entries[0]!.fields[1]!)._id === "g:1");
+
+    f.setDown(true);
+    producer.append(sampleEvent({ _id: "g:4" }));
+    producer.append(sampleEvent({ _id: "g:5" }));
+    await producer.flush();
+    check("Redis down: events kept in memory", producer.buffered() === 2, String(producer.buffered()));
+    f.setDown(false);
+    await producer.flush();
+    check("Redis back: buffer drained in order", producer.buffered() === 0 && JSON.parse(f.entries[4]!.fields[1]!)._id === "g:5");
+
+    const g = fakeStream();
+    let drops = 0;
+    const p2 = createAuditProducer(g.client, { retryMs: 0, maxBuffer: 10_000, onDrop: () => { drops++; } });
+    g.setDown(true);
+    for (let i = 0; i < 10_001; i++) p2.append(sampleEvent({ _id: `g:${i}` }));
+    await p2.flush();
+    check("buffer capped at 10 000", p2.buffered() === 10_000, String(p2.buffered()));
+    check("drop reported once per outage", drops === 1, String(drops));
+    p2.stop();
+
+    await ensureAuditGroups(f.client);
+    let twice = true;
+    try { await ensureAuditGroups(f.client); } catch { twice = false; }
+    check("creating groups twice is fine", twice);
+
+    const batch = await readAuditBatch(f.client, "saver", "w1", 200, 10);
+    check("group reads every event", batch.length === 5, String(batch.length));
+    check("dates come back as Dates", batch[0]!.event.at instanceof Date && batch[0]!.event.expiresAt instanceof Date);
+    const again = await readAuditBatch(f.client, "saver", "w1", 200, 10);
+    check("nothing new on second read", again.length === 0);
+    f.age("saver", 61_000);
+    const reclaimed = await readAuditBatch(f.client, "saver", "w2", 200, 10);
+    check("stuck events are reclaimed", reclaimed.length === 5, String(reclaimed.length));
+    await ackAudit(f.client, "saver", reclaimed.map((r) => r.id));
+    check("ack clears pending", f.groups.get("saver")!.pending.size === 0);
+    const other = await readAuditBatch(f.client, "poster", "b1", 200, 10);
+    check("each group gets its own copy", other.length === 5);
+    producer.stop();
 }
 
 console.log(failures ? `\n${failures} failed` : "\nall passed");
