@@ -5,6 +5,7 @@ import "./_english";
 import { AUDIT_CATEGORIES, AUDIT_EVENTS, auditEventId, auditExpiry, capExtra } from "@constants";
 import type { AuditEvent } from "@typings/audit-event";
 import { AUDIT_STREAM, ackAudit, createAuditProducer, ensureAuditGroups, readAuditBatch, type StreamClient } from "@queue";
+import { createCorrelator, type AuditPart } from "../apps/bot/src/features/audit-log/correlator";
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -130,6 +131,67 @@ function fakeStream() {
     const other = await readAuditBatch(f.client, "poster", "b1", 200, 10);
     check("each group gets its own copy", other.length === 5);
     producer.stop();
+}
+
+/* ---------------------------------------------------------------- correlator */
+{
+    let now = T0.getTime();
+    const timers: { at: number; fn: () => void; dead: boolean }[] = [];
+    const schedule = (fn: () => void, ms: number) => { const t = { at: now + ms, fn, dead: false }; timers.push(t); return t; };
+    const cancel = (t: unknown) => { (t as { dead: boolean }).dead = true; };
+    const advance = (ms: number) => { now += ms; for (const t of timers) if (!t.dead && t.at <= now) { t.dead = true; t.fn(); } };
+    const out: AuditEvent[] = [];
+    const c = createCorrelator({ windowMs: 3000, emit: (e) => out.push(e), now: () => now, schedule, cancel });
+
+    const base = (over: Partial<AuditPart>): AuditPart => ({
+        guildId: "g", event: "channel_delete", at: new Date(now), actor: null, target: { type: "channel", id: "c1", name: "general" },
+        channelId: null, changes: [], reason: null, auditEntryId: null, extra: {}, matchKey: "g:channel_delete:c1", ...over,
+    });
+    const actor = { id: "u1", name: "mod", isBot: false };
+
+    c.gateway(base({ changes: [{ key: "name", before: "general", after: null }] }));
+    advance(500);
+    c.audit(base({ actor, reason: "cleanup", auditEntryId: "77" }));
+    check("gateway then audit → one event", out.length === 1, String(out.length));
+    check("merged: actor from audit, changes from gateway", out[0]?.actor?.id === "u1" && out[0]?.changes.length === 1 && out[0]?.source === "both");
+    check("merged: id from the audit entry", out[0]?._id === "g:77" && out[0]?.category === "channels" && out[0]?.reason === "cleanup");
+    check("merged: expiry set", out[0]!.expiresAt.getTime() - out[0]!.at.getTime() === 30 * DAY);
+
+    out.length = 0;
+    c.audit(base({ actor, auditEntryId: "78", target: { type: "channel", id: "c2", name: "x" }, matchKey: "g:channel_delete:c2" }));
+    advance(100);
+    c.gateway(base({ target: { type: "channel", id: "c2", name: "x" }, matchKey: "g:channel_delete:c2" }));
+    check("audit then gateway → one event", out.length === 1 && out[0]?.source === "both" && out[0]?.actor?.id === "u1");
+
+    out.length = 0;
+    c.gateway(base({ target: { type: "channel", id: "c3", name: "y" }, matchKey: "g:channel_delete:c3" }));
+    advance(2999);
+    check("gateway alone waits for the window", out.length === 0);
+    advance(1);
+    check("gateway alone → emitted after 3 s without actor", out.length === 1 && out[0]?.actor === null && out[0]?.source === "gateway");
+
+    out.length = 0;
+    c.gateway(base({ event: "member_join", target: { type: "member", id: "m1", name: "n" }, matchKey: "g:member_join:m1" }));
+    check("gateway-only event (member_join) emits at once", out.length === 1 && out[0]?.category === "members");
+
+    out.length = 0;
+    c.audit(base({ event: "member_prune", actor, auditEntryId: "79", target: null, matchKey: "g:member_prune:-" }));
+    check("audit-only event (member_prune) emits at once", out.length === 1 && out[0]?.source === "audit");
+
+    out.length = 0;
+    c.gateway(base({ target: { type: "channel", id: "c4", name: "a" }, matchKey: "g:channel_delete:c4" }));
+    c.gateway(base({ target: { type: "channel", id: "c5", name: "b" }, matchKey: "g:channel_delete:c5" }));
+    advance(3000);
+    check("different targets stay separate", out.length === 2);
+
+    out.length = 0;
+    c.gateway(base({ target: { type: "channel", id: "c6", name: "a" }, matchKey: "g:channel_delete:c6" }));
+    c.flushAll();
+    check("flushAll emits what is waiting", out.length === 1);
+
+    out.length = 0;
+    c.gateway(base({ event: "not_a_real_event", matchKey: "g:x" }));
+    check("unknown events are ignored", out.length === 0);
 }
 
 console.log(failures ? `\n${failures} failed` : "\nall passed");
