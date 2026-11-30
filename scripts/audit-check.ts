@@ -6,6 +6,11 @@ import { AUDIT_CATEGORIES, AUDIT_EVENTS, auditEventId, auditExpiry, capExtra } f
 import type { AuditEvent } from "@typings/audit-event";
 import { AUDIT_STREAM, ackAudit, createAuditProducer, ensureAuditGroups, readAuditBatch, type StreamClient } from "@queue";
 import { createCorrelator, type AuditPart } from "../apps/bot/src/features/audit-log/correlator";
+import { AuditLogEvent, PermissionFlagsBits } from "discord.js";
+import { diffFields, permissionDiff } from "../apps/bot/src/features/audit-log/diff";
+import { AUDIT_ACTIONS, fromAuditEntry } from "../apps/bot/src/features/audit-log/map/audit-entry";
+import { memberUpdateParts } from "../apps/bot/src/features/audit-log/map/members";
+import { messageDeletePart } from "../apps/bot/src/features/audit-log/map/messages";
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -192,6 +197,62 @@ function fakeStream() {
     out.length = 0;
     c.gateway(base({ event: "not_a_real_event", matchKey: "g:x" }));
     check("unknown events are ignored", out.length === 0);
+}
+
+/* ---------------------------------------------------------------- mappers */
+{
+    check("diffFields keeps only what changed", JSON.stringify(diffFields({ name: "a", topic: "x" }, { name: "b", topic: "x" }, ["name", "topic"])) === JSON.stringify([{ key: "name", before: "a", after: "b" }]));
+    const F = PermissionFlagsBits;
+    const pd = permissionDiff(F.ManageChannels | F.BanMembers, F.ManageChannels | F.KickMembers);
+    check("permissionDiff names added and removed", pd.added.join() === "KickMembers" && pd.removed.join() === "BanMembers", JSON.stringify(pd));
+
+    const guild = { id: "g", name: "Guild" } as never;
+    const executor = { id: "u", username: "mod", bot: false };
+    const entry = (action: number, over: Record<string, unknown> = {}) => ({
+        id: "9", action, executorId: "u", executor, targetId: "c1", target: { id: "c1", name: "general" }, reason: "r", changes: [], extra: null,
+        createdAt: T0, createdTimestamp: T0.getTime(), ...over,
+    }) as never;
+
+    const del = fromAuditEntry(entry(AuditLogEvent.ChannelDelete), guild);
+    check("audit entry → channel_delete", del.length === 1 && del[0]!.event === "channel_delete" && del[0]!.actor?.id === "u" && del[0]!.reason === "r" && del[0]!.auditEntryId === "9");
+    check("audit entry matchKey pairs with the gateway", del[0]?.matchKey === "g:channel_delete:c1");
+
+    const covered = new Set<string>();
+    for (const action of Object.keys(AUDIT_ACTIONS).map(Number)) {
+        const changes = action === AuditLogEvent.MemberUpdate
+            ? [{ key: "nick", old: "a", new: "b" }, { key: "communication_disabled_until", old: null, new: "2030-01-01" }, { key: "communication_disabled_until", old: "2030-01-01", new: null }, { key: "mute", old: false, new: true }, { key: "deaf", old: false, new: true }]
+            : action === AuditLogEvent.MemberRoleUpdate ? [{ key: "$add", new: [{ id: "r1", name: "R" }] }, { key: "$remove", new: [{ id: "r2", name: "S" }] }]
+            : action === AuditLogEvent.InviteCreate || action === AuditLogEvent.InviteDelete ? [{ key: "code", old: "abc", new: "abc" }] : [];
+        for (const p of fromAuditEntry(entry(action, { changes }), guild)) covered.add(p.event);
+    }
+    const needed = AUDIT_EVENTS.filter((e) => e.source !== "G").map((e) => e.key);
+    const missing = needed.filter((k) => !covered.has(k));
+    check("every audit-log event key has an action", missing.length === 0, missing.join(","));
+    check("unknown action → nothing", fromAuditEntry(entry(9999), guild).length === 0);
+    const roles = fromAuditEntry(entry(AuditLogEvent.MemberRoleUpdate, { changes: [{ key: "$add", new: [{ id: "r1", name: "R" }] }] }), guild);
+    check("role update with only $add → one member_role_add", roles.length === 1 && roles[0]!.event === "member_role_add");
+    const md = fromAuditEntry(entry(AuditLogEvent.MessageDelete, { targetId: "author1", target: { id: "author1", username: "a" }, extra: { channel: { id: "ch1" }, count: 1 } }), guild);
+    check("message delete pairs on channel + author", md[0]?.matchKey === "g:message_delete:ch1:author1" && md[0]?.channelId === "ch1");
+
+    const role = (id: string) => [id, { id, name: id }] as const;
+    const member = (over: Record<string, unknown>) => ({
+        id: "m1", guild, nickname: null, avatar: null, pending: false, premiumSinceTimestamp: null, communicationDisabledUntilTimestamp: null,
+        roles: { cache: new Map([role("r0")]) }, user: { id: "m1", username: "mem", bot: false, primaryGuild: null }, ...over,
+    }) as never;
+    const parts = memberUpdateParts(member({}), member({ nickname: "new", roles: { cache: new Map([role("r0"), role("r1")]) } }));
+    check("member update splits nickname and role add", parts.map((p) => p.event).sort().join() === "member_nickname,member_role_add", parts.map((p) => p.event).join());
+    check("role add pairs with its audit entry", parts.find((p) => p.event === "member_role_add")?.matchKey === "g:member_role_add:m1");
+    const boost = memberUpdateParts(member({}), member({ premiumSinceTimestamp: T0.getTime() }));
+    check("boost start detected", boost.length === 1 && boost[0]!.event === "member_boost_start");
+    const tag = memberUpdateParts(member({}), member({ user: { id: "m1", username: "mem", bot: false, primaryGuild: { identityGuildId: "g", identityEnabled: true, tag: "RBT" } } }));
+    check("server tag added detected", tag.length === 1 && tag[0]!.event === "member_tag_add");
+
+    const partialDelete = messageDeletePart({ id: "msg1", guildId: "g", channelId: "ch1", partial: true, content: null, author: null, attachments: null } as never);
+    check("partial message delete → content not available", partialDelete !== null && partialDelete.extra.content === null);
+    const fullDelete = messageDeletePart({ id: "msg1", guildId: "g", channelId: "ch1", partial: false, content: "hello", author: { id: "author1", username: "a", bot: false }, attachments: new Map() } as never);
+    check("message delete keeps text and author", fullDelete?.extra.content === "hello" && fullDelete?.matchKey === "g:message_delete:ch1:author1" && fullDelete?.actor?.id === "author1");
+    const botDelete = messageDeletePart({ id: "m", guildId: null, channelId: "c", partial: false, content: "x", author: null, attachments: null } as never);
+    check("DM delete ignored", botDelete === null);
 }
 
 console.log(failures ? `\n${failures} failed` : "\nall passed");

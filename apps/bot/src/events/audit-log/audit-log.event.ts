@@ -1,0 +1,103 @@
+import { Events } from "discord.js";
+import type { EventConfig } from "@typings/event";
+import { collectAudit, collectGateway } from "@bot/features/audit-log";
+import { fromAuditEntry } from "@bot/features/audit-log/map/audit-entry";
+import { channelCreatePart, channelDeletePart, channelUpdatePart, pinsUpdatePart, threadCreatePart, threadDeletePart, threadUpdatePart, type ChannelLike } from "@bot/features/audit-log/map/channels";
+import { roleCreatePart, roleDeletePart, roleUpdatePart, type RoleLike } from "@bot/features/audit-log/map/roles";
+import { memberJoinPart, memberLeavePart, memberUpdateParts, usernameParts, type MemberLike } from "@bot/features/audit-log/map/members";
+import { bulkDeletePart, messageDeletePart, messageUpdatePart, type MessageLike } from "@bot/features/audit-log/map/messages";
+import { stagePart, stageUpdatePart, voiceParts, type StageLike, type VoiceLike } from "@bot/features/audit-log/map/voice";
+import {
+    automodExecutionPart, automodRulePart, automodRuleUpdatePart, expressionPart, expressionUpdatePart, guildUpdatePart, invitePart,
+    scheduledPart, scheduledUpdatePart, scheduledUserPart,
+    type AutoModExecutionLike, type AutoModRuleLike, type InviteLike, type ScheduledLike,
+} from "@bot/features/audit-log/map/server";
+import { part, target } from "@bot/features/audit-log/map/common";
+
+/**
+ * Every server event the audit log records (see `libs/constants/src/audit-catalog.ts`). Each listener only maps the
+ * Discord object to a part and hands it over — no awaiting, no Discord calls — so it costs nothing on the hot path.
+ */
+const as = <T>(x: unknown) => x as T;
+
+export default [
+    { name: Events.GuildAuditLogEntryCreate, execute: (entry, guild) => collectAudit(fromAuditEntry(entry, guild)) } satisfies EventConfig<Events.GuildAuditLogEntryCreate>,
+
+    // Channels and threads
+    { name: Events.ChannelCreate, execute: (c) => collectGateway(channelCreatePart(as<ChannelLike>(c))) } satisfies EventConfig<Events.ChannelCreate>,
+    { name: Events.ChannelDelete, execute: (c) => { if (!c.isDMBased()) collectGateway(channelDeletePart(as<ChannelLike>(c))); } } satisfies EventConfig<Events.ChannelDelete>,
+    { name: Events.ChannelUpdate, execute: (a, b) => { if (!b.isDMBased()) collectGateway(channelUpdatePart(as<ChannelLike>(a), as<ChannelLike>(b))); } } satisfies EventConfig<Events.ChannelUpdate>,
+    { name: Events.ChannelPinsUpdate, execute: (c) => { if (!c.isDMBased()) collectGateway(pinsUpdatePart(as<ChannelLike>(c))); } } satisfies EventConfig<Events.ChannelPinsUpdate>,
+    { name: Events.ThreadCreate, execute: (t, created) => { if (created) collectGateway(threadCreatePart(as<ChannelLike>(t))); } } satisfies EventConfig<Events.ThreadCreate>,
+    { name: Events.ThreadUpdate, execute: (a, b) => collectGateway(threadUpdatePart(as<ChannelLike>(a), as<ChannelLike>(b))) } satisfies EventConfig<Events.ThreadUpdate>,
+    { name: Events.ThreadDelete, execute: (t) => collectGateway(threadDeletePart(as<ChannelLike>(t))) } satisfies EventConfig<Events.ThreadDelete>,
+
+    // Roles
+    { name: Events.GuildRoleCreate, execute: (r) => collectGateway(roleCreatePart(as<RoleLike>(r))) } satisfies EventConfig<Events.GuildRoleCreate>,
+    { name: Events.GuildRoleDelete, execute: (r) => collectGateway(roleDeletePart(as<RoleLike>(r))) } satisfies EventConfig<Events.GuildRoleDelete>,
+    { name: Events.GuildRoleUpdate, execute: (a, b) => collectGateway(roleUpdatePart(as<RoleLike>(a), as<RoleLike>(b))) } satisfies EventConfig<Events.GuildRoleUpdate>,
+
+    // Members and moderation
+    { name: Events.GuildMemberAdd, execute: (m) => collectGateway(memberJoinPart(as<MemberLike>(m))) } satisfies EventConfig<Events.GuildMemberAdd>,
+    { name: Events.GuildMemberRemove, execute: (m) => collectGateway(memberLeavePart(as<MemberLike>(m))) } satisfies EventConfig<Events.GuildMemberRemove>,
+    { name: Events.GuildMemberUpdate, execute: (a, b) => { if (!a.partial) collectGateway(memberUpdateParts(as<MemberLike>(a), as<MemberLike>(b))); } } satisfies EventConfig<Events.GuildMemberUpdate>,
+    {
+        name: Events.UserUpdate,
+        execute: (a, b, client) => {
+            if (a.partial) return;
+            const guilds = client.guilds.cache.filter((g) => g.members.cache.has(b.id)).map((g) => g.id);
+            collectGateway(usernameParts(a, b, guilds));
+        },
+    } satisfies EventConfig<Events.UserUpdate>,
+    { name: Events.GuildBanAdd, execute: (ban) => collectGateway(part(ban.guild.id, "member_ban", target("member", ban.user.id, ban.user.username), { extra: { userIsBot: ban.user.bot } })) } satisfies EventConfig<Events.GuildBanAdd>,
+    { name: Events.GuildBanRemove, execute: (ban) => collectGateway(part(ban.guild.id, "member_unban", target("member", ban.user.id, ban.user.username))) } satisfies EventConfig<Events.GuildBanRemove>,
+
+    // Messages
+    { name: Events.MessageDelete, execute: (m) => collectGateway(messageDeletePart(as<MessageLike>(m))) } satisfies EventConfig<Events.MessageDelete>,
+    {
+        name: Events.MessageBulkDelete,
+        execute: (messages, channel) => collectGateway(bulkDeletePart([...messages.values()].map((m) => as<MessageLike>(m)), channel.guildId, channel.id)),
+    } satisfies EventConfig<Events.MessageBulkDelete>,
+    { name: Events.MessageUpdate, execute: (a, b) => collectGateway(messageUpdatePart(as<MessageLike>(a), as<MessageLike>(b))) } satisfies EventConfig<Events.MessageUpdate>,
+
+    // Voice and stages
+    { name: Events.VoiceStateUpdate, execute: (a, b) => collectGateway(voiceParts(as<VoiceLike>(a), as<VoiceLike>(b))) } satisfies EventConfig<Events.VoiceStateUpdate>,
+    { name: Events.StageInstanceCreate, execute: (s) => collectGateway(stagePart("stage_create", as<StageLike>(s))) } satisfies EventConfig<Events.StageInstanceCreate>,
+    { name: Events.StageInstanceUpdate, execute: (a, b) => collectGateway(stageUpdatePart(as<StageLike | null>(a), as<StageLike>(b))) } satisfies EventConfig<Events.StageInstanceUpdate>,
+    { name: Events.StageInstanceDelete, execute: (s) => collectGateway(stagePart("stage_delete", as<StageLike>(s))) } satisfies EventConfig<Events.StageInstanceDelete>,
+
+    // Invites and server
+    { name: Events.InviteCreate, execute: (i) => collectGateway(invitePart("invite_create", as<InviteLike>(i))) } satisfies EventConfig<Events.InviteCreate>,
+    { name: Events.InviteDelete, execute: (i) => collectGateway(invitePart("invite_delete", as<InviteLike>(i))) } satisfies EventConfig<Events.InviteDelete>,
+    { name: Events.GuildUpdate, execute: (a, b) => collectGateway(guildUpdatePart(a, b)) } satisfies EventConfig<Events.GuildUpdate>,
+
+    // Emoji, stickers, soundboard
+    { name: Events.GuildEmojiCreate, execute: (e) => collectGateway(expressionPart("emoji", "create", e)) } satisfies EventConfig<Events.GuildEmojiCreate>,
+    { name: Events.GuildEmojiDelete, execute: (e) => collectGateway(expressionPart("emoji", "delete", e)) } satisfies EventConfig<Events.GuildEmojiDelete>,
+    { name: Events.GuildEmojiUpdate, execute: (a, b) => collectGateway(expressionUpdatePart("emoji", a, b)) } satisfies EventConfig<Events.GuildEmojiUpdate>,
+    { name: Events.GuildStickerCreate, execute: (s) => collectGateway(expressionPart("sticker", "create", s)) } satisfies EventConfig<Events.GuildStickerCreate>,
+    { name: Events.GuildStickerDelete, execute: (s) => collectGateway(expressionPart("sticker", "delete", s)) } satisfies EventConfig<Events.GuildStickerDelete>,
+    { name: Events.GuildStickerUpdate, execute: (a, b) => collectGateway(expressionUpdatePart("sticker", a, b)) } satisfies EventConfig<Events.GuildStickerUpdate>,
+    { name: Events.GuildSoundboardSoundCreate, execute: (s) => collectGateway(expressionPart("sound", "create", as<{ id: string; name: string; guildId: string }>({ ...s, id: s.soundId }))) } satisfies EventConfig<Events.GuildSoundboardSoundCreate>,
+    {
+        name: Events.GuildSoundboardSoundUpdate,
+        execute: (a, b) => collectGateway(expressionUpdatePart("sound", as<never>({ ...(a ?? {}), id: b.soundId }), as<never>({ ...b, id: b.soundId }))),
+    } satisfies EventConfig<Events.GuildSoundboardSoundUpdate>,
+    {
+        name: Events.GuildSoundboardSoundDelete,
+        execute: (s) => collectGateway(expressionPart("sound", "delete", as<never>({ id: s.soundId, name: "name" in s ? s.name : null, guildId: s.guildId }))),
+    } satisfies EventConfig<Events.GuildSoundboardSoundDelete>,
+
+    // Scheduled events
+    { name: Events.GuildScheduledEventCreate, execute: (e) => collectGateway(scheduledPart("scheduled_event_create", as<ScheduledLike>(e))) } satisfies EventConfig<Events.GuildScheduledEventCreate>,
+    { name: Events.GuildScheduledEventDelete, execute: (e) => collectGateway(scheduledPart("scheduled_event_delete", as<ScheduledLike>(e))) } satisfies EventConfig<Events.GuildScheduledEventDelete>,
+    { name: Events.GuildScheduledEventUpdate, execute: (a, b) => collectGateway(scheduledUpdatePart(as<ScheduledLike | null>(a), as<ScheduledLike>(b))) } satisfies EventConfig<Events.GuildScheduledEventUpdate>,
+    { name: Events.GuildScheduledEventUserAdd, execute: (e, u) => collectGateway(scheduledUserPart("scheduled_event_user_add", as<ScheduledLike>(e), u)) } satisfies EventConfig<Events.GuildScheduledEventUserAdd>,
+    { name: Events.GuildScheduledEventUserRemove, execute: (e, u) => collectGateway(scheduledUserPart("scheduled_event_user_remove", as<ScheduledLike>(e), u)) } satisfies EventConfig<Events.GuildScheduledEventUserRemove>,
+
+    // AutoMod
+    { name: Events.AutoModerationRuleCreate, execute: (r) => collectGateway(automodRulePart("automod_rule_create", as<AutoModRuleLike>(r))) } satisfies EventConfig<Events.AutoModerationRuleCreate>,
+    { name: Events.AutoModerationRuleDelete, execute: (r) => collectGateway(automodRulePart("automod_rule_delete", as<AutoModRuleLike>(r))) } satisfies EventConfig<Events.AutoModerationRuleDelete>,
+    { name: Events.AutoModerationRuleUpdate, execute: (a, b) => collectGateway(automodRuleUpdatePart(as<AutoModRuleLike | null>(a), as<AutoModRuleLike>(b))) } satisfies EventConfig<Events.AutoModerationRuleUpdate>,
+    { name: Events.AutoModerationActionExecution, execute: (x) => collectGateway(automodExecutionPart(as<AutoModExecutionLike>(x))) } satisfies EventConfig<Events.AutoModerationActionExecution>,
+];

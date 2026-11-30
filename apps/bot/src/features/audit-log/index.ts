@@ -1,0 +1,70 @@
+import { createAuditProducer, getRedis, isRedisConfigured, streamClient, type AuditProducer } from "@queue";
+import { Logger } from "@logger";
+import type { AuditEvent } from "@typings/audit-event";
+import { createCorrelator, type AuditPart, type Correlator } from "./correlator";
+
+/**
+ * The audit log's collector: every listener in `events/audit-log` hands its parts here; the correlator merges gateway
+ * events with audit-log entries and the producer appends each finished event to the Redis stream. It runs whether or not
+ * a server has Logs turned on — saving never depends on settings. Only the Gateway that holds the lock is logged in at
+ * all, so there are never two producers.
+ */
+const CTX = "AuditLog";
+export const AUDIT_CORRELATION_WINDOW_MS = 3_000;
+
+let producer: AuditProducer | null = null;
+let correlator: Correlator | null = null;
+const listeners = new Set<(e: AuditEvent) => void>();
+
+function start(): Correlator {
+    if (correlator) return correlator;
+    if (isRedisConfigured()) {
+        producer = createAuditProducer(streamClient(getRedis()), {
+            onDrop: () => Logger.error("Audit log: Redis has been unreachable too long, oldest buffered events were dropped", CTX),
+        });
+    } else {
+        Logger.warn("Audit log: REDIS_URL is not set — server events are not saved", CTX);
+    }
+    correlator = createCorrelator({
+        windowMs: AUDIT_CORRELATION_WINDOW_MS,
+        emit: (e) => {
+            producer?.append(e);
+            for (const fn of listeners) {
+                try { fn(e); } catch (err) { Logger.error(`Audit log listener failed: ${String(err)}`, CTX); }
+            }
+        },
+    });
+    return correlator;
+}
+
+/** A gateway event's part (or parts). Never throws: logging must never break the event it describes. */
+export function collectGateway(parts: AuditPart | AuditPart[] | null | undefined): void {
+    try {
+        const c = start();
+        for (const p of [parts ?? []].flat()) if (p.guildId) c.gateway(p);
+    } catch (err) {
+        Logger.error(`Audit log: could not collect an event: ${String(err)}`, CTX);
+    }
+}
+
+/** An audit-log entry's parts. */
+export function collectAudit(parts: AuditPart[]): void {
+    try {
+        const c = start();
+        for (const p of parts) c.audit(p);
+    } catch (err) {
+        Logger.error(`Audit log: could not collect an audit entry: ${String(err)}`, CTX);
+    }
+}
+
+/** In-process subscribers to finished events (the security bridge). */
+export function onAuditEvent(fn: (e: AuditEvent) => void): () => void {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+}
+
+/** Shutdown: emit what is still waiting for its other half and write the buffer. */
+export async function flushAuditLog(): Promise<void> {
+    correlator?.flushAll();
+    await producer?.flush();
+}
