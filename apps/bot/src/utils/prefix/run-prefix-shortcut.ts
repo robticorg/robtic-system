@@ -79,7 +79,7 @@ export async function runPrefixShortcut(invocation: PrefixInvocation): Promise<b
 
         try {
             if (message.guild) {
-                attribution.record({ guildId: message.guild.id, userId: message.author.id, userName: message.author.globalName || message.author.username, command: commandName, targets: textTargets(argString), at: Date.now() });
+                attribution.record({ guildId: message.guild.id, userId: message.author.id, userName: message.author.globalName || message.author.username, command: commandName, targets: textTargets(argString), at: Date.now(), channelId: message.channelId });
             }
             await command.run(interaction, client);
         } catch (err) {

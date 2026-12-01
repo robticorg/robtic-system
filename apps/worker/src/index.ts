@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import IORedis from "ioredis";
-import { closeAuditDb, connectAuditDb } from "@database/audit-db";
+import { auditPagesCollection, closeAuditDb, connectAuditDb } from "@database/audit-db";
 import { connectWithRetry, startAuditSaver } from "./processors/audit-saver";
 import { Worker, type Job, type WorkerOptions } from "bullmq";
 import mongoose from "mongoose";
@@ -194,11 +194,14 @@ let auditSaver: { stop(): Promise<void> } | null = null;
 const auditUri = process.env.AUDIT_MONGODB_URI;
 if (auditUri) {
     // In the background, retrying until the database answers: the other queues don't wait for it.
-    void connectWithRetry(() => connectAuditDb(auditUri), {
+    void connectWithRetry(async () => ({ events: await connectAuditDb(auditUri), pages: await auditPagesCollection() }), {
         onError: (err, wait) => Logger.error(`Audit database unreachable, retrying in ${wait / 1000}s: ${(err as Error).message}`, SERVICE),
-    }).then((events) => {
+    }).then(({ events, pages }) => {
         const redis = new IORedis({ ...redisConnection(), lazyConnect: false } as never);
-        auditSaver = startAuditSaver(streamClient(redis), { insertMany: async (docs) => { await events.insertMany(docs, { ordered: false }); } }, `worker-${hostname()}-${process.pid}`);
+        auditSaver = startAuditSaver(streamClient(redis), {
+            insertMany: async (docs) => { await events.insertMany(docs, { ordered: false }); },
+            savePages: async (rows) => { await pages.bulkWrite(rows.map((r) => ({ replaceOne: { filter: { _id: r._id }, replacement: r as never, upsert: true } }))); },
+        }, `worker-${hostname()}-${process.pid}`);
         onShutdown("audit-saver", async () => { await auditSaver?.stop(); redis.disconnect(); await closeAuditDb(); });
         Logger.success("Audit log saver running", SERVICE);
     });

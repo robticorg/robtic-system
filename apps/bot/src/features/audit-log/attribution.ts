@@ -5,7 +5,11 @@ import type { AuditEvent } from "@typings/audit-event";
  * person who ran the command is the real author: commands are remembered for a short while with the ids they were
  * pointed at, and a bot action on one of those ids becomes that person's, marked "through the bot".
  */
-export interface CommandRun { guildId: string; userId: string; userName: string; command: string; targets: string[]; at: number }
+export interface CommandRun {
+    guildId: string; userId: string; userName: string; command: string; targets: string[]; at: number;
+    /** Where the command ran: a purge there (clear) is that person's, though Discord names the bot. */
+    channelId?: string | null;
+}
 
 const SNOWFLAKE = /^\d{15,22}$/;
 
@@ -35,7 +39,7 @@ export function createAttribution(opts: { windowMs: number; max?: number }) {
     const max = opts.max ?? 500;
     return {
         record(run: CommandRun): void {
-            if (!run.targets.length) return;
+            if (!run.targets.length && !run.channelId) return;
             runs.push(run);
             if (runs.length > max) runs.splice(0, runs.length - max);
         },
@@ -47,7 +51,8 @@ export function createAttribution(opts: { windowMs: number; max?: number }) {
             for (let i = runs.length - 1; i >= 0; i--) {
                 const r = runs[i]!;
                 if (r.guildId !== e.guildId || at < r.at - 1_000 || at - r.at > opts.windowMs) continue;
-                if (!r.targets.some((t) => ids.has(t))) continue;
+                const purgeHere = e.event === "message_bulk_delete" && !!r.channelId && r.channelId === e.channelId;
+                if (!purgeHere && !r.targets.some((t) => ids.has(t))) continue;
                 return { ...e, actor: { id: r.userId, name: r.userName, isBot: false }, extra: { ...e.extra, viaBot: true, command: r.command } };
             }
             return e;

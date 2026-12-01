@@ -6,6 +6,9 @@ import { channelCreatePart, channelDeletePart, channelUpdatePart, pinsUpdatePart
 import { roleCreatePart, roleDeletePart, roleUpdatePart, type RoleLike } from "@bot/features/audit-log/map/roles";
 import { memberJoinPart, memberLeavePart, memberUpdateParts, usernameParts, type MemberLike } from "@bot/features/audit-log/map/members";
 import { bulkDeletePart, messageDeletePart, messageUpdatePart, type MessageLike } from "@bot/features/audit-log/map/messages";
+import { buildDeletedPage, copyKey, newPageId, readCopies, toSavedMessage, type CopyMessageLike } from "@bot/features/audit-log/message-copy";
+import { getRedis, isRedisConfigured } from "@queue";
+import type { SavedMessage } from "@typings/deleted-messages";
 import { stagePart, stageUpdatePart, voiceParts, type StageLike, type VoiceLike } from "@bot/features/audit-log/map/voice";
 import {
     automodExecutionPart, automodRulePart, automodRuleUpdatePart, expressionPart, expressionUpdatePart, guildUpdatePart, invitePart,
@@ -20,6 +23,40 @@ import { isTempRoomEvent } from "@bot/features/tempvoice/functions/rooms";
  * Discord object to a part and hands it over — no awaiting, no Discord calls — so it costs nothing on the hot path.
  */
 const as = <T>(x: unknown) => x as T;
+
+/**
+ * A bulk delete: the deleted messages from the Redis copies (3 days) or, failing that, discord.js's cache, as one page.
+ * Redis down or slow only means a page from the cache; the event is always logged.
+ */
+async function bulkDeleteEvent(messages: { id: string }[], channel: { id: string; guildId: string; name?: string | null; guild?: { name: string; iconURL(): string | null } }): Promise<void> {
+    const ids = messages.map((m) => m.id);
+    const cached = new Map<string, SavedMessage>();
+    for (const m of messages) {
+        const like = as<CopyMessageLike>(m);
+        if (!like.partial && !like.author?.bot) cached.set(m.id, toSavedMessage(like));
+    }
+    // Bots' own messages are left out of the page, as from the message log.
+    const botIds = new Set(messages.filter((m) => as<CopyMessageLike>(m).author?.bot).map((m) => m.id));
+    const wanted = ids.filter((id) => !botIds.has(id));
+    const copies = isRedisConfigured()
+        ? await Promise.race([
+            readCopies(getRedis(), channel.id, wanted),
+            new Promise<Map<string, SavedMessage>>((r) => setTimeout(() => r(new Map()), 3_000)),
+        ]).catch(() => new Map<string, SavedMessage>())
+        : new Map<string, SavedMessage>();
+    collectGateway(() => {
+        const { page, authors } = buildDeletedPage({
+            id: newPageId(),
+            guild: { id: channel.guildId, name: channel.guild?.name ?? null, iconUrl: channel.guild?.iconURL() ?? null },
+            channel: { id: channel.id, name: channel.name ?? null },
+            deletedIds: wanted,
+            copies,
+            cached,
+        });
+        return bulkDeletePart(channel.guildId, channel.id, { ...page, count: ids.length }, authors);
+    });
+    if (isRedisConfigured() && wanted.length) void getRedis().del(wanted.map((id) => copyKey(channel.id, id))).catch(() => {});
+}
 
 export default [
     // Temp voice rooms are left out (the bot's own channels, made and deleted all day): its reasons start "Temp voice:".
@@ -58,7 +95,7 @@ export default [
     { name: Events.MessageDelete, execute: (m) => collectGateway(() => messageDeletePart(as<MessageLike>(m))) } satisfies EventConfig<Events.MessageDelete>,
     {
         name: Events.MessageBulkDelete,
-        execute: (messages, channel) => collectGateway(() => bulkDeletePart([...messages.values()].map((m) => as<MessageLike>(m)), channel.guildId, channel.id)),
+        execute: (messages, channel) => void bulkDeleteEvent([...messages.values()], channel),
     } satisfies EventConfig<Events.MessageBulkDelete>,
     { name: Events.MessageUpdate, execute: (a, b) => collectGateway(() => messageUpdatePart(as<MessageLike>(a), as<MessageLike>(b))) } satisfies EventConfig<Events.MessageUpdate>,
 

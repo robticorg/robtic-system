@@ -1,12 +1,33 @@
 import { AUDIT_GROUPS, ackAudit, ensureAuditGroups, readAuditBatch, type StreamClient } from "@queue";
 import { Logger } from "@logger";
 import type { AuditEvent } from "@typings/audit-event";
+import type { DeletedMessagesDoc } from "@typings/deleted-messages";
 
 const CTX = "audit-saver";
 export const AUDIT_SAVE_BATCH = 200;
 export const AUDIT_SAVE_WAIT_MS = 2_000;
 
-export interface AuditStore { insertMany(docs: AuditEvent[]): Promise<void> }
+/** A bulk delete's page (robtic_audit.deleted_pages): the deleted messages, kept as long as the event. */
+export interface DeletedPageRow { _id: string; guildId: string; eventId: string; expiresAt: Date; doc: DeletedMessagesDoc }
+
+export interface AuditStore {
+    insertMany(docs: AuditEvent[]): Promise<void>;
+    /** Upserts by page id (a redelivery writes the same row again). */
+    savePages?(rows: DeletedPageRow[]): Promise<void>;
+}
+
+/** Takes the pages out of a batch: events keep only `pageId`; each page gets who purged and when from its event. */
+export function splitPages(events: AuditEvent[]): { events: AuditEvent[]; pages: DeletedPageRow[] } {
+    const pages: DeletedPageRow[] = [];
+    const out = events.map((e) => {
+        const page = e.extra?.page as DeletedMessagesDoc | undefined;
+        if (!page || typeof page !== "object" || typeof page.id !== "string") return e;
+        const { page: _drop, ...extra } = e.extra;
+        pages.push({ _id: page.id, guildId: e.guildId, eventId: e._id, expiresAt: e.expiresAt, doc: { ...page, by: e.actor ? { id: e.actor.id, name: e.actor.name } : null, at: e.at.toISOString() } });
+        return { ...e, extra };
+    });
+    return { events: out, pages };
+}
 
 const isDuplicateOnly = (err: unknown): boolean => {
     const e = err as { code?: number; writeErrors?: { code?: number }[] | { code?: number } };
@@ -21,8 +42,11 @@ const isDuplicateOnly = (err: unknown): boolean => {
  */
 export async function saveAuditBatch(batch: { id: string; event: AuditEvent }[], store: AuditStore): Promise<string[]> {
     if (!batch.length) return [];
+    const { events, pages } = splitPages(batch.map((b) => b.event));
+    // Pages first: an event is never saved pointing at a page that was not.
+    if (pages.length && store.savePages) await store.savePages(pages);
     try {
-        await store.insertMany(batch.map((b) => b.event));
+        await store.insertMany(events);
     } catch (err) {
         if (!isDuplicateOnly(err)) throw err;
     }

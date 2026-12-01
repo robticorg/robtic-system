@@ -7,6 +7,12 @@ import {
     applyReaction, buildDeletedPage, copyKey, newPageId, readCopies, saveCopy, toSavedMessage, ttlFor, updateCopy, type CopyMessageLike,
 } from "../apps/bot/src/features/audit-log/message-copy";
 import type { SavedMessage } from "@typings/deleted-messages";
+import type { AuditEvent } from "@typings/audit-event";
+import { auditExpiry } from "@constants";
+import { createCorrelator } from "../apps/bot/src/features/audit-log/correlator";
+import { createAttribution } from "../apps/bot/src/features/audit-log/attribution";
+import { bulkDeletePart } from "../apps/bot/src/features/audit-log/map/messages";
+import { saveAuditBatch, type DeletedPageRow } from "../apps/worker/src/processors/audit-saver";
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -131,6 +137,48 @@ const fakeMessage = (over: Partial<CopyMessageLike> = {}): CopyMessageLike => ({
     check("authors with counts", authors.length === 2 && authors.every((a) => a.count === 1));
     check("page messages carry no author object (viewer shape)", page.messages.every((m) => !("author" in m)));
     check("page format", page.format === "robtic.deleted.v1" && page.id === "dl_x");
+}
+
+/* ---------------------------------------------------------------- the event and the saver */
+{
+    const mk = (id: string): SavedMessage => toSavedMessage(fakeMessage({ id, content: "y".repeat(3000) }));
+    const copies = new Map(Array.from({ length: 20 }, (_, i) => [`m${i}`, mk(`m${i}`)] as const));
+    const { page, authors } = buildDeletedPage({ id: "dl_big", guild: { id: "g", name: null, iconUrl: null }, channel: { id: "c1", name: "x" }, deletedIds: [...copies.keys()], copies, cached: new Map() });
+    const p = bulkDeletePart("g", "c1", page, authors);
+    check("bulk part: page id, count, authors in extra", p.extra.pageId === "dl_big" && p.extra.count === 20 && Array.isArray(p.extra.authors) && p.matchKey === "g:message_bulk_delete:c1");
+
+    const out: AuditEvent[] = [];
+    const c = createCorrelator({ windowMs: 3000, emit: (e) => out.push(e), now: () => NOW, schedule: () => 0, cancel: () => {} });
+    c.gateway(p);
+    c.flushAll();
+    const e = out[0];
+    check("the page survives the 8 KB extra cap", (e?.extra.page as { messages: unknown[] } | undefined)?.messages.length === 20, String((e?.extra.page as { messages?: unknown[] } | undefined)?.messages?.length));
+
+    const ev = { ...e!, actor: { id: "mod", name: "Mod", isBot: false } };
+    const pages: DeletedPageRow[] = [];
+    const saved: AuditEvent[] = [];
+    await saveAuditBatch([{ id: "1-0", event: ev }], { insertMany: async (docs) => { saved.push(...docs); }, savePages: async (rows) => { pages.push(...rows); } });
+    check("saver moves the page to its own row", pages.length === 1 && pages[0]!._id === "dl_big" && pages[0]!.guildId === "g");
+    check("page row knows who purged and when", pages[0]!.doc.by?.id === "mod" && pages[0]!.doc.at === ev.at.toISOString());
+    check("page row expires with the event", pages[0]!.expiresAt.getTime() === ev.expiresAt.getTime());
+    check("saved event has no page", saved.length === 1 && !("page" in saved[0]!.extra) && saved[0]!.extra.pageId === "dl_big");
+    check("the stream event itself is not changed", "page" in ev.extra);
+    void auditExpiry;
+}
+
+/* ---------------------------------------------------------------- who purged */
+{
+    const att = createAttribution({ windowMs: 30_000 });
+    att.record({ guildId: "g", userId: "mod", userName: "Mod", command: "clear", targets: [], channelId: "c1", at: NOW });
+    const bot = { id: "bot", name: "Robtic", isBot: true };
+    const ev = (channelId: string): AuditEvent => ({
+        _id: "x", guildId: "g", bot: "system", category: "messages", event: "message_bulk_delete", at: new Date(NOW + 1000), expiresAt: new Date(NOW + 90 * DAY),
+        actor: bot, target: { type: "channel", id: channelId, name: channelId }, channelId, changes: [], reason: null, auditEntryId: "1", source: "both", extra: {},
+    });
+    const a = att.apply(ev("c1"), "bot");
+    check("bot's purge in the command's channel → the member", a.actor?.id === "mod" && a.extra.viaBot === true);
+    check("bot's purge elsewhere → unchanged", att.apply(ev("c2"), "bot").actor?.id === "bot");
+    check("a channel-only run does not claim other bot actions there", att.apply({ ...ev("c1"), event: "channel_update" }, "bot").actor?.id === "bot");
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll checks passed");

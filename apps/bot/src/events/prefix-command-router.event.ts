@@ -66,7 +66,7 @@ export default {
         }
 
         if (messageCommand) {
-            attribution.record({ guildId: message.guild.id, userId: message.author.id, userName: message.author.globalName || message.author.username, command: commandName, targets: textTargets(argString), at: Date.now() });
+            attribution.record({ guildId: message.guild.id, userId: message.author.id, userName: message.author.globalName || message.author.username, command: commandName, targets: textTargets(argString), at: Date.now(), channelId: message.channelId });
             if (await messageCommand.run({ message, client, prefix, argString, command })) return;
         }
         if (!command) return;
