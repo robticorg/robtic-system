@@ -12,6 +12,8 @@ import { auditExpiry } from "@constants";
 import { createCorrelator } from "../apps/bot/src/features/audit-log/correlator";
 import { createAttribution } from "../apps/bot/src/features/audit-log/attribution";
 import { bulkDeletePart } from "../apps/bot/src/features/audit-log/map/messages";
+import { deletedPageUrl, detailsReply } from "../apps/bot/src/features/audit-log/designs";
+import { rememberAuditEvent } from "../apps/bot/src/features/audit-log/details-store";
 import { saveAuditBatch, type DeletedPageRow } from "../apps/worker/src/processors/audit-saver";
 
 let failures = 0;
@@ -179,6 +181,32 @@ const fakeMessage = (over: Partial<CopyMessageLike> = {}): CopyMessageLike => ({
     check("bot's purge in the command's channel → the member", a.actor?.id === "mod" && a.extra.viaBot === true);
     check("bot's purge elsewhere → unchanged", att.apply(ev("c2"), "bot").actor?.id === "bot");
     check("a channel-only run does not claim other bot actions there", att.apply({ ...ev("c1"), event: "channel_update" }, "bot").actor?.id === "bot");
+}
+
+/* ---------------------------------------------------------------- Details */
+{
+    const e: AuditEvent = {
+        _id: "g:1:message_bulk_delete", guildId: "g", bot: "system", category: "messages", event: "message_bulk_delete", at: new Date(NOW), expiresAt: new Date(NOW + 90 * DAY),
+        actor: { id: "mod", name: "Mod", isBot: false }, target: { type: "channel", id: "c1", name: "general" }, channelId: "c1", changes: [], reason: null, auditEntryId: "1", source: "both",
+        extra: {
+            count: 3, missing: 1, pageId: "dl_abc", authors: [{ id: "u1", name: "Sam", count: 2 }],
+            page: { messages: [{ content: "SECRET TEXT" }] },
+            messages: [{ authorId: "u1", content: "SECRET TEXT" }],
+        },
+    };
+    const r = detailsReply(e);
+    const json = JSON.stringify(r);
+    check("Details shows no message text", !json.includes("SECRET TEXT"));
+    check("Details lists who lost messages", json.includes("<@u1> — 2"));
+    check("Details says who purged", json.includes("<@mod>"));
+    check("Details counts what was not saved", /Not saved: 1/.test(json));
+    const btn = (r.components as { components: { url?: string; label?: string }[] }[] | undefined)?.[0]?.components[0];
+    check("Open messages link button", btn?.url === deletedPageUrl("dl_abc") && btn?.label === "Open messages" && deletedPageUrl("dl_abc").endsWith("/discord/deleted/dl_abc"));
+    check("old events (no page) have no button", !detailsReply({ ...e, extra: { count: 2 } }).components?.length);
+
+    let stored = "";
+    await rememberAuditEvent({ set: async (_k: string, v: string) => { stored = v; return "OK"; } } as never, e);
+    check("the Details copy in Redis holds no page", stored.length > 0 && !stored.includes("SECRET TEXT") && stored.includes("dl_abc"));
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll checks passed");
