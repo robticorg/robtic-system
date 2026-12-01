@@ -36,6 +36,7 @@
     "test:style": "bun --preload ./libs/shared/src/preload.ts scripts/house-style-check.ts",
     "test:help": "bun --preload ./libs/shared/src/preload.ts scripts/help-check.ts",
     "test:audit": "bun --preload ./libs/shared/src/preload.ts scripts/audit-check.ts",
+    "test:deleted": "bun --preload ./libs/shared/src/preload.ts scripts/deleted-messages-check.ts",
     "db:drop-removed-features": "bun --preload ./libs/shared/src/preload.ts scripts/drop-removed-features.ts",
     "db:migrate-audit": "bun --preload ./libs/shared/src/preload.ts scripts/migrate-audit-settings.ts",
     "db:drop-old-audit-log": "bun --preload ./libs/shared/src/preload.ts scripts/drop-old-audit-log.ts",
