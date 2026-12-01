@@ -9,7 +9,7 @@ import { getUserLang, t } from "../utils/lang";
 import { isCompetitionCommand } from "@bot/features/competition/lib/main-bot-guard"; // TEMP competition bot
 import { aiQuestionOf } from "@bot/features/ai/question";
 
-const PUNISH_SHORTCUT_COMMANDS = new Set(["jail", "mute", "warn"]);
+const PUNISH_SHORTCUT_COMMANDS = new Set(["jail", "mute", "warn", "warnings"]);
 
 async function passesShortcutRoleGate(guildId: string, member: GuildMember): Promise<boolean> {
     const config = await PunishConfigRepository.getCached(guildId);

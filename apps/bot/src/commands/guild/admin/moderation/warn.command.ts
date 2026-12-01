@@ -8,7 +8,9 @@ import {
 } from "discord.js";
 import type { BotClient } from "@core/bot-client";
 import { COLORS, MEMBER_PUNISHMENTS } from "@constants";
-import { PunishmentRepository, ReasonRepository } from "@database/repositories";
+import { PunishConfigRepository, PunishmentRepository, ReasonRepository } from "@database/repositories";
+import { cleanWarnSteps, parseWarnNo, stepAt, warnChoice } from "@constants/warnings";
+import { runWarnStep } from "@bot/utils/moderation/warn-steps";
 import { L, errorText } from "@utils";
 import { getUserLang, t } from "@bot/utils/lang";
 import { canActOn } from "@bot/utils/moderation/hierarchy";
@@ -33,15 +35,21 @@ export function punishBlocker(moderator: GuildMember | null, target: GuildMember
     return null;
 }
 
+/**
+ * Gives a warning: the server's next warning number, the case, the punishment level and its role, a DM, then the
+ * server's automatic action if this warning reaches one of its counts. Used by /warn add, the context menu and the
+ * proof flow.
+ */
 export async function executeWarn(
     client: BotClient,
     guildId: string,
     targetId: string,
-    _targetUsername: string,
+    targetUsername: string,
     reason: string,
     moderatorId: string,
     member: GuildMember | null | undefined,
 ) {
+    const warnNo = await PunishmentRepository.nextWarnNo(guildId);
     const { caseId } = await PunishmentRepository.createCase({
         guildId,
         userId: targetId,
@@ -49,6 +57,7 @@ export async function executeWarn(
         type: "warn",
         reason,
         active: true,
+        warnNo,
     });
 
     const newLevel = await PunishmentRepository.getPunishmentLevel(guildId, targetId);
@@ -71,27 +80,35 @@ export async function executeWarn(
             .setTitle(t("moderation.warn_title", lang))
             .setColor(COLORS.warning)
             .setDescription(t("moderation.warn_desc", lang, { reason: reason }))
+            .setFooter({ text: `#${warnNo}` })
             .setTimestamp();
         await user.send({ embeds: [dmEmbed] }).catch(() => null);
     }
 
-    const shownReason = reason;
+    // The server's automatic action at this many active warnings, if it has one.
+    const count = (await PunishmentRepository.activeWarns(guildId, targetId)).length;
+    const config = await PunishConfigRepository.getCached(guildId).catch(() => null);
+    const step = stepAt(count, cleanWarnSteps(config?.warnSteps));
+    const stepText = step ? await runWarnStep(client, guildId, targetId, targetUsername, member, step, count) : null;
+
     const embed = new EmbedBuilder()
-        .setTitle(L("⚠️ Warning given", "⚠️ تم التحذير"))
+        .setTitle(L(`⚠️ Warning #${warnNo}`, `⚠️ تحذير #${warnNo}`))
         .setColor(COLORS.warning)
         .addFields(
             { name: L("Member", "العضو"), value: `<@${targetId}>`, inline: true },
             { name: L("Moderator", "المشرف"), value: `<@${moderatorId}>`, inline: true },
-            { name: L("Case", "الحالة"), value: `\`${caseId}\``, inline: true },
-            { name: L("Reason", "السبب"), value: shownReason },
+            { name: L("Warnings", "التحذيرات"), value: L(`${count} active`, `${count} فعّال`), inline: true },
+            { name: L("Reason", "السبب"), value: reason },
             { name: L("Punishment level", "مستوى العقوبة"), value: `\`${newLevel}/100\` — ${levelInfo.name}`, inline: true },
+            { name: L("Case", "الحالة"), value: `\`${caseId}\``, inline: true },
+            ...(stepText ? [{ name: L("Automatic action", "إجراء تلقائي"), value: stepText }] : []),
         )
         .setTimestamp();
 
     const moderator = await client.users.fetch(moderatorId).catch(() => null);
     await awardPunishPoints(guildId, moderatorId, moderator?.username ?? moderatorId, "warn");
 
-    return { embed, caseId, newLevel, levelInfo };
+    return { embed, caseId, warnNo, newLevel, levelInfo };
 }
 
 export default {
@@ -99,24 +116,19 @@ export default {
     category: "Moderation",
     data: new SlashCommandBuilder()
         .setName("warn")
-        .setDescription("Manage user warnings")
+        .setDescription("Give or remove a warning")
         .addSubcommand(sub =>
             sub.setName("add")
-                .setDescription("Issue a warning to a user")
-                .addUserOption(opt => opt.setName("target").setDescription("The user to warn").setRequired(true))
-                .addStringOption(opt => opt.setName("reason").setDescription("Select a reason").setRequired(true).setAutocomplete(true))
+                .setDescription("Warn a member")
+                .addUserOption(opt => opt.setName("target").setDescription("The member to warn").setRequired(true))
+                .addStringOption(opt => opt.setName("reason").setDescription("Pick a reason or write one").setRequired(true).setAutocomplete(true).setMaxLength(400))
         )
         .addSubcommand(sub =>
-            sub.setName("appeal")
-                .setDescription("Appeal (remove) a specific warning from a user")
-                .addUserOption(opt => opt.setName("target").setDescription("The user to appeal a warning for").setRequired(true))
-                .addStringOption(opt => opt.setName("case").setDescription("The case ID to appeal").setRequired(true).setAutocomplete(true))
-                .addStringOption(opt => opt.setName("reason").setDescription("Reason for the appeal").setRequired(true).setMaxLength(400))
-        )
-        .addSubcommand(sub =>
-            sub.setName("list")
-                .setDescription("List all warnings for a user")
-                .addUserOption(opt => opt.setName("target").setDescription("The user to check").setRequired(true))
+            sub.setName("remove")
+                .setDescription("Remove one of a member's warnings")
+                .addUserOption(opt => opt.setName("target").setDescription("The member").setRequired(true))
+                .addStringOption(opt => opt.setName("warning").setDescription("Which warning (its number)").setRequired(true).setAutocomplete(true))
+                .addStringOption(opt => opt.setName("reason").setDescription("Why it's removed (optional)").setRequired(false).setMaxLength(400))
         ),
 
     requiredPermission: 20,
@@ -161,63 +173,36 @@ export default {
             return;
         }
 
-        if (sub === "appeal") {
-            const caseId = interaction.options.getString("case", true).trim().toUpperCase();
-            const reason = interaction.options.getString("reason", true);
-
-            const punishment = await PunishmentRepository.findByCaseId(caseId, guildId);
-            if (!punishment || punishment.userId !== target.id || punishment.type !== "warn") {
-                return void await refuse(L("That warning case wasn't found for this member.", "ما لقيت حالة التحذير هذي لهذا العضو."));
-            }
-            if (punishment.appealed) return void await refuse(L("This warning was already appealed.", "هذا التحذير تم استئنافه من قبل."));
+        if (sub === "remove") {
+            const warnNo = parseWarnNo(interaction.options.getString("warning", true));
+            if (!warnNo) return void await refuse(L("Pick a warning from the list, or write its number (like 12).", "اختر تحذير من القائمة، أو اكتب رقمه (مثل 12)."));
+            const warning = await PunishmentRepository.findWarn(guildId, warnNo);
+            if (!warning || warning.userId !== target.id) return void await refuse(L(`Warning #${warnNo} isn't one of <@${target.id}>'s.`, `التحذير #${warnNo} مو من تحذيرات <@${target.id}>.`));
+            if (warning.appealed) return void await refuse(L(`Warning #${warnNo} was already removed.`, `التحذير #${warnNo} انشال من قبل.`));
 
             await interaction.deferReply();
-            await PunishmentRepository.appeal(caseId, guildId, reason);
+            const why = interaction.options.getString("reason")?.trim() || null;
+            await PunishmentRepository.removeWarn(guildId, warnNo, interaction.user.id, why);
             const newLevel = await PunishmentRepository.getPunishmentLevel(guildId, target.id);
             const levelInfo = PunishmentRepository.getLevelInfo(newLevel);
             if (member) await applyLevelRole(member, levelInfo.roleId);
+            const left = (await PunishmentRepository.activeWarns(guildId, target.id)).length;
 
             await interaction.editReply({
                 embeds: [
                     new EmbedBuilder()
-                        .setTitle(L("✅ Warning appealed", "✅ تم استئناف التحذير"))
+                        .setTitle(L(`✅ Warning #${warnNo} removed`, `✅ انشال التحذير #${warnNo}`))
                         .setColor(COLORS.success)
                         .addFields(
                             { name: L("Member", "العضو"), value: `<@${target.id}>`, inline: true },
-                            { name: L("Case", "الحالة"), value: `\`${caseId}\``, inline: true },
-                            { name: L("Appeal reason", "سبب الاستئناف"), value: reason },
-                            { name: L("New punishment level", "مستوى العقوبة الجديد"), value: `\`${newLevel}/100\` — ${levelInfo.name}`, inline: true },
+                            { name: L("Warnings left", "التحذيرات الباقية"), value: String(left), inline: true },
+                            { name: L("Was for", "كان بسبب"), value: warning.reason },
+                            ...(why ? [{ name: L("Removed because", "سبب الإزالة"), value: why }] : []),
+                            { name: L("Punishment level", "مستوى العقوبة"), value: `\`${newLevel}/100\` — ${levelInfo.name}`, inline: true },
                         )
                         .setTimestamp(),
                 ],
-            });
-            return;
-        }
-
-        if (sub === "list") {
-            await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-            const warns = await PunishmentRepository.findAllByUserAndType(target.id, guildId, "warn");
-            const level = await PunishmentRepository.getPunishmentLevel(guildId, target.id);
-
-            if (!warns.length) {
-                await interaction.editReply({ content: L(`<@${target.id}> has no warnings.`, `<@${target.id}> ما عنده تحذيرات.`), allowedMentions: { parse: [] } });
-                return;
-            }
-
-            const lines = warns.slice(0, 15).map((w, i) => {
-                const status = w.appealed ? L("~~Appealed~~", "~~مستأنف~~") : w.active ? L("🔴 Active", "🔴 فعال") : L("⚪ Inactive", "⚪ منتهي");
-                return `**${i + 1}.** \`${w.caseId}\` — ${status}\n> ${w.reason} — <t:${Math.floor(w.createdAt.getTime() / 1000)}:R>`;
-            });
-
-            await interaction.editReply({
-                embeds: [
-                    new EmbedBuilder()
-                        .setTitle(L(`⚠️ Warnings: ${target.username}`, `⚠️ تحذيرات: ${target.username}`))
-                        .setDescription(lines.join("\n\n"))
-                        .setColor(COLORS.warning)
-                        .setFooter({ text: L(`Punishment level ${level}/100 · ${warns.length} warning(s)`, `مستوى العقوبة ${level}/100 · ${warns.length} تحذير`) })
-                        .setTimestamp(),
-                ],
+                allowedMentions: { parse: [] },
             });
         }
     },
@@ -225,28 +210,27 @@ export default {
     async autocomplete(interaction: AutocompleteInteraction, _client: BotClient) {
         const focused = interaction.options.getFocused(true);
         const sub = interaction.options.getSubcommand();
-        const query = focused.value.toLowerCase();
+        const query = focused.value.toLowerCase().replace(/^#/, "");
 
         if (focused.name === "reason" && sub === "add") {
             const reasons = await ReasonRepository.findByType("warn", interaction.guildId!);
-            const label = (r: { label: string }) => r.label;
             const filtered = reasons
                 .filter(r => r.key.includes(query) || r.label.toLowerCase().includes(query))
                 .slice(0, 25);
-            await interaction.respond(filtered.map(r => ({ name: label(r).slice(0, 100), value: r.key })));
+            await interaction.respond(filtered.map(r => ({ name: r.label.slice(0, 100), value: r.key })));
+            return;
         }
 
-        if (focused.name === "case") {
+        // The chosen member's warnings that still count: "#12 · Spam in #general · 3 d ago".
+        if (focused.name === "warning" && sub === "remove") {
             const targetId = interaction.options.get("target")?.value as string | undefined;
-            if (!targetId) return interaction.respond([]);
-
-            const warns = await PunishmentRepository.findAllByUserAndType(targetId, interaction.guildId!, "warn");
+            if (!targetId) return void await interaction.respond([]);
+            const warns = await PunishmentRepository.activeWarns(interaction.guildId!, targetId);
             const filtered = warns
-                .filter(w => w.active && !w.appealed)
-                .filter(w => w.caseId.toLowerCase().includes(query) || w.reason.toLowerCase().includes(query))
+                .filter(w => w.warnNo !== null)
+                .filter(w => !query || String(w.warnNo).startsWith(query) || w.reason.toLowerCase().includes(query))
                 .slice(0, 25);
-
-            await interaction.respond(filtered.map(w => ({ name: `${w.caseId} — ${w.reason}`.slice(0, 100), value: w.caseId })));
+            await interaction.respond(filtered.map(w => warnChoice({ warnNo: w.warnNo!, reason: w.reason, createdAt: w.createdAt })));
         }
     },
 };

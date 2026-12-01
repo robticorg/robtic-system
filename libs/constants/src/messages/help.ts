@@ -124,7 +124,7 @@ export const HELP_CATEGORY_EMOJI: Record<string, string> = {
 export const MODERATION_HELP = bilingual({
     title: "🛡️ Moderation commands",
     fields: [
-        { name: "Warnings", value: ["`/warn add @user <reason>`: warn someone (reason from the list)", "`/warn appeal @user <case>`: appeal a warning (takes its level points back)", "`/warn list @user`: every warning"].join("\n") },
+        { name: "Warnings", value: ["`/warn add @user <reason>`: warn someone; each warning gets a number on this server (#1, #2…)", "`/warn remove @user <number>`: remove one (pick it from the list); `!warn remove @user 12`", "`/warnings @user`: their warnings that still count"].join("\n") },
         { name: "Mutes", value: ["`/mute add @user <reason> [duration]`: mute someone", "`/mute remove @user <case>`: unmute (keeps the level)", "`/mute appeal @user <case>`: appeal (takes the level points back)", "`/mute list @user`: every mute"].join("\n") },
         { name: "Jail", value: ["`/jail add @user <reason> [permanent] [duration]`: jail someone (case, level and timeout)", "`/jail remove @user <case>`: release (keeps the level)", "`/jail appeal @user <case>`: appeal (takes the level points back)", "`/jail list @user`: every jail case"].join("\n") },
         { name: "Server actions", value: ["`/ban @user [reason]`: ban from the server", "`/unban <user id> [reason]`: lift a ban", "`/kick @user [reason]`: kick from the server"].join("\n") },
@@ -135,7 +135,7 @@ export const MODERATION_HELP = bilingual({
 }, {
     title: "🛡️ أوامر الإشراف",
     fields: [
-        { name: "التحذيرات", value: ["`/warn add @عضو <السبب>`: تحذير عضو (السبب من القائمة)", "`/warn appeal @عضو <الحالة>`: استئناف تحذير (يرجع نقاط المستوى)", "`/warn list @عضو`: كل التحذيرات"].join("\n") },
+        { name: "التحذيرات", value: ["`/warn add @عضو <السبب>`: تحذير عضو، ولكل تحذير رقم في السيرفر (#1، #2…)", "`/warn remove @عضو <الرقم>`: إزالة تحذير (اختره من القائمة)؛ `!warn remove @عضو 12`", "`/warnings @عضو`: تحذيراته الفعّالة"].join("\n") },
         { name: "الميوت", value: ["`/mute add @عضو <السبب> [المدة]`: ميوت لعضو", "`/mute remove @عضو <الحالة>`: فك الميوت (المستوى يبقى)", "`/mute appeal @عضو <الحالة>`: استئناف (يرجع نقاط المستوى)", "`/mute list @عضو`: كل الميوتات"].join("\n") },
         { name: "السجن", value: ["`/jail add @عضو <السبب> [دائم] [المدة]`: سجن عضو (حالة ومستوى وتايم أوت)", "`/jail remove @عضو <الحالة>`: إطلاق (المستوى يبقى)", "`/jail appeal @عضو <الحالة>`: استئناف (يرجع نقاط المستوى)", "`/jail list @عضو`: كل حالات السجن"].join("\n") },
         { name: "إجراءات السيرفر", value: ["`/ban @عضو [السبب]`: باند من السيرفر", "`/unban <آيدي> [السبب]`: فك الباند", "`/kick @عضو [السبب]`: طرد من السيرفر"].join("\n") },
