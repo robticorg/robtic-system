@@ -18,6 +18,8 @@ export function createBurstMerger(opts: {
 
     return {
         push(channelId, e) {
+            // A purge always gets its own message: its Details button is the way to the deleted messages.
+            if (e.event === "message_bulk_delete") return true;
             const key = `${channelId}:${e.event}`;
             let w = windows.get(key);
             if (!w || now() - w.start >= opts.windowMs) {

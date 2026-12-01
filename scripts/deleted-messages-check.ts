@@ -1,22 +1,22 @@
 /**
- * Bulk delete log checks: message copies in Redis (3 days), the deleted-messages page, and its Details reply.
- * No Discord, no Redis, no MongoDB: an in-memory fake stands in.
+ * Bulk delete log checks: message copies (bot → Redis stream → worker → MongoDB, 3 days), the deleted-messages page,
+ * and its Details reply. No Discord, no Redis, no MongoDB: in-memory fakes stand in.
  */
 import "./_english";
+import { toSavedMessage, type CopyMessageLike } from "../apps/bot/src/features/audit-log/message-copy";
+import type { CopyDoc, CopyOp, SavedMessage } from "@typings/deleted-messages";
 import {
-    applyReaction, buildDeletedPage, copyKey, newPageId, readCopies, saveCopy, toSavedMessage, ttlFor, updateCopy, type CopyMessageLike,
-} from "../apps/bot/src/features/audit-log/message-copy";
-import type { SavedMessage } from "@typings/deleted-messages";
-import { applyEdit, PAGE_MAX_BYTES, REACTORS_MAX, EDITS_MAX, BULK_REDIS_TIMEOUT_MS } from "../apps/bot/src/features/audit-log/message-copy";
-import { AUDIT_CORRELATION_WINDOW_MS } from "../apps/bot/src/features/audit-log";
+    applyCopyOps, applyEdit, applyReaction, buildDeletedPage, copyExpiry, copyId, newPageId, EDITS_MAX, PAGE_MAX_BYTES, REACTORS_MAX, COPY_TTL_MS,
+} from "@constants";
 import type { AuditEvent } from "@typings/audit-event";
-import { auditExpiry } from "@constants";
+import { createCopyProducer, COPY_STREAM } from "@queue";
 import { createCorrelator } from "../apps/bot/src/features/audit-log/correlator";
 import { createAttribution } from "../apps/bot/src/features/audit-log/attribution";
 import { bulkDeletePart } from "../apps/bot/src/features/audit-log/map/messages";
 import { deletedPageUrl, detailsReply } from "../apps/bot/src/features/audit-log/designs";
-import { rememberAuditEvent } from "../apps/bot/src/features/audit-log/details-store";
+import { rememberAuditEvent, withPageAuthors } from "../apps/bot/src/features/audit-log/details-store";
 import { saveAuditBatch, type DeletedPageRow } from "../apps/worker/src/processors/audit-saver";
+import { applyCopyBatch, type CopyStore } from "../apps/worker/src/processors/message-copier";
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -27,24 +27,6 @@ const check = (name: string, ok: boolean, detail = "") => {
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const NOW = Date.parse("2026-12-01T12:00:00.000Z");
-
-/** A fake Redis: SET with EX / KEEPTTL, GET, MGET, DEL. */
-function fakeRedis() {
-    const data = new Map<string, { v: string; ttl: number | null }>();
-    return {
-        data,
-        async set(key: string, value: string, ...args: (string | number)[]) {
-            const ex = args.indexOf("EX");
-            const keep = args.includes("KEEPTTL");
-            const prev = data.get(key);
-            data.set(key, { v: value, ttl: ex >= 0 ? Number(args[ex + 1]) : keep ? prev?.ttl ?? null : null });
-            return "OK";
-        },
-        async get(key: string) { return data.get(key)?.v ?? null; },
-        async mget(...keys: (string | string[])[]) { return keys.flat().map((k) => data.get(k)?.v ?? null); },
-        async del(...keys: (string | string[])[]) { let n = 0; for (const k of keys.flat()) if (data.delete(k)) n++; return n; },
-    };
-}
 
 const fakeMessage = (over: Partial<CopyMessageLike> = {}): CopyMessageLike => ({
     id: "m1",
@@ -62,9 +44,8 @@ const fakeMessage = (over: Partial<CopyMessageLike> = {}): CopyMessageLike => ({
 
 /* ---------------------------------------------------------------- 3 days */
 {
-    check("ttl: an hour-old message has 3 days minus an hour left", ttlFor(NOW - HOUR, NOW) === 259_200 - 3_600, String(ttlFor(NOW - HOUR, NOW)));
-    check("ttl: a 4-day-old message has none", ttlFor(NOW - 4 * DAY, NOW) === 0);
-    check("key layout", copyKey("c1", "m1") === "msg:c:c1:m1");
+    check("a copy goes 3 days after the message was sent", copyExpiry(new Date(NOW - HOUR).toISOString(), NOW).getTime() === NOW - HOUR + COPY_TTL_MS);
+    check("copy id layout", copyId("c1", "m1") === "c1:m1");
 }
 
 /* ---------------------------------------------------------------- mapper */
@@ -77,27 +58,43 @@ const fakeMessage = (over: Partial<CopyMessageLike> = {}): CopyMessageLike => ({
     check("created time as ISO", s.createdAt === new Date(NOW - HOUR).toISOString());
 }
 
-/* ---------------------------------------------------------------- store */
+/* ---------------------------------------------------------------- copies: stream ops → MongoDB */
 {
-    const r = fakeRedis();
-    await saveCopy(r as never, toSavedMessage(fakeMessage()), "c1", NOW);
-    const got = await readCopies(r as never, "c1", ["m1", "m2"]);
-    check("saved copy reads back", got.get("m1")?.content === "hello" && !got.has("m2"));
-    check("saved with 3-day expiry from creation", r.data.get("msg:c:c1:m1")?.ttl === 259_200 - 3_600);
+    // The bot's producer only appends to the stream.
+    const added: unknown[][] = [];
+    const prod = createCopyProducer({ xadd: async (...a: unknown[]) => { added.push(a); return "1-0"; } } as never);
+    prod.append({ op: "delete", channelId: "c1", messageIds: ["m1"] });
+    await prod.flush();
+    check("bot sends ops down msg:copies (trimmed stream)", added.length === 1 && added[0]![0] === COPY_STREAM && added[0]![1] === "MAXLEN");
 
-    await saveCopy(r as never, toSavedMessage(fakeMessage({ id: "old", createdTimestamp: NOW - 4 * DAY })), "c1", NOW);
-    check("a message older than 3 days is not saved", !r.data.has("msg:c:c1:old"));
-
-    await updateCopy(r as never, "c1", "m1", (s) => ({ ...s, content: "hello!", revision: s.revision + 1, editHistory: [...s.editHistory, { at: null, before: s.content, after: "hello!" }] }));
-    const edited = (await readCopies(r as never, "c1", ["m1"])).get("m1");
-    check("update changes the copy", edited?.content === "hello!" && edited?.editHistory[0]?.before === "hello");
-    check("update keeps the expiry", r.data.get("msg:c:c1:m1")?.ttl === 259_200 - 3_600);
-    await updateCopy(r as never, "c1", "nope", (s) => s);
-    check("update of a missing copy does nothing", !r.data.has("msg:c:c1:nope"));
-
-    const bad = fakeRedis();
-    bad.data.set("msg:c:c1:m9", { v: "{not json", ttl: 1 });
-    check("a broken copy is skipped", (await readCopies(bad as never, "c1", ["m9"])).size === 0);
+    // The worker applies them, in order, to MongoDB (an in-memory store here).
+    const db = new Map<string, CopyDoc>();
+    const store: CopyStore = {
+        find: async (ids) => ids.map((id) => db.get(id)).filter((d): d is CopyDoc => !!d).map((d) => structuredClone(d)),
+        write: async (up, del) => { for (const d of up) db.set(d._id, d); for (const id of del) db.delete(id); },
+    };
+    const heart = { id: null, name: "❤️", animated: false };
+    const ops: CopyOp[] = [
+        { op: "save", guildId: "g1", channelId: "c1", msg: toSavedMessage(fakeMessage()) },
+        { op: "edit", channelId: "c1", messageId: "m1", msg: toSavedMessage(fakeMessage({ content: "hello!" })) },
+        { op: "react", channelId: "c1", messageId: "m1", emoji: heart, userId: "u2", added: true },
+        { op: "save", guildId: "g1", channelId: "c1", msg: toSavedMessage(fakeMessage({ id: "old", createdTimestamp: NOW - 4 * DAY })) },
+        { op: "react", channelId: "c1", messageId: "nope", emoji: heart, userId: "u2", added: true },
+    ];
+    await applyCopyBatch(ops, store, NOW);
+    const c = db.get("c1:m1");
+    check("save, edit and reaction in one batch, in order", c?.msg.content === "hello!" && c.msg.editHistory[0]?.before === "hello" && c.msg.reactions?.[0]?.userIds.join() === "u2");
+    check("copy expires 3 days after sending", c?.expiresAt.getTime() === NOW - HOUR + COPY_TTL_MS);
+    check("a message older than 3 days is not saved", !db.has("c1:old"));
+    check("a change to a message with no copy does nothing", !db.has("c1:nope"));
+    await applyCopyBatch([{ op: "react", channelId: "c1", messageId: "m1", emoji: heart, userId: "u3", added: true }], store, NOW);
+    check("a later batch reads the copy first", db.get("c1:m1")?.msg.reactions?.[0]?.userIds.join() === "u2,u3");
+    await applyCopyBatch([{ op: "unreact", channelId: "c1", messageId: "m1", emoji: null }], store, NOW);
+    check("remove all reactions", (db.get("c1:m1")?.msg.reactions ?? []).length === 0);
+    await applyCopyBatch([{ op: "delete", channelId: "c1", messageIds: ["m1"] }], store, NOW);
+    check("a single delete drops the copy", !db.has("c1:m1"));
+    const both = applyCopyOps(new Map(), [{ op: "save", guildId: "g", channelId: "c", msg: toSavedMessage(fakeMessage({ id: "x" })) }, { op: "delete", channelId: "c", messageIds: ["x"] }], NOW);
+    check("saved then deleted in one batch: only the delete", both.upserts.length === 0 && both.deletes.join() === "c:x");
 }
 
 /* ---------------------------------------------------------------- reactions */
@@ -167,7 +164,6 @@ const fakeMessage = (over: Partial<CopyMessageLike> = {}): CopyMessageLike => ({
     check("page row expires with the event", pages[0]!.expiresAt.getTime() === ev.expiresAt.getTime());
     check("saved event has no page", saved.length === 1 && !("page" in saved[0]!.extra) && saved[0]!.extra.pageId === "dl_big");
     check("the stream event itself is not changed", "page" in ev.extra);
-    void auditExpiry;
 }
 
 /* ---------------------------------------------------------------- who purged */
@@ -256,8 +252,6 @@ const fakeMessage = (over: Partial<CopyMessageLike> = {}): CopyMessageLike => ({
     att.record({ guildId: "g", userId: "kid", userName: "Kid", command: "rank", targets: [], channelId: "c1", at: NOW + 1000 });
     check("another command in the channel doesn't take the purge", att.apply(purge(), "bot").actor?.id === "mod");
 
-    // I2: Redis gets less time than the correlation window.
-    check("Redis read times out well inside the correlation window", BULK_REDIS_TIMEOUT_MS * 2 <= AUDIT_CORRELATION_WINDOW_MS);
 
     // I4: Logging off → counts only, no page.
     const noPage = bulkDeletePart("g", "c1", null, [], 5);
@@ -266,6 +260,56 @@ const fakeMessage = (over: Partial<CopyMessageLike> = {}): CopyMessageLike => ({
     // I5: the ids of messages that weren't saved.
     const { page: pg } = buildDeletedPage({ id: "dl_m", guild: { id: "g", name: null, iconUrl: null }, channel: { id: "c1", name: "x" }, deletedIds: ["a", "b"], copies: new Map(), cached: new Map() });
     check("missing ids kept", pg.missingIds?.join() === "a,b" && pg.missing === 2);
+}
+
+/* ---------------------------------------------------------------- the worker fills the page from the copies */
+{
+    const mk = (id: string, author: string, content: string): SavedMessage => toSavedMessage(fakeMessage({ id, content, author: { id: author, username: author, globalName: null, bot: false } }));
+    // The bot had only m1 in memory; m2 is only in the copies; m3 nowhere.
+    const { page, authors } = buildDeletedPage({ id: "dl_w", guild: { id: "g", name: null, iconUrl: null }, channel: { id: "c1", name: "x" }, deletedIds: ["m1", "m2", "m3"], copies: new Map(), cached: new Map([["m1", mk("m1", "u1", "cached")]]), count: 4 });
+    const ev: AuditEvent = {
+        _id: "g:w", guildId: "g", bot: "system", category: "messages", event: "message_bulk_delete", at: new Date(NOW), expiresAt: new Date(NOW + 90 * DAY),
+        actor: { id: "mod", name: "Mod", isBot: false }, target: null, channelId: "c1", changes: [], reason: null, auditEntryId: null, source: "both",
+        extra: bulkDeletePart("g", "c1", { ...page, ids: ["m1", "m2", "m3"] }, authors, 4).extra,
+    };
+    const copiesDb = new Map<string, CopyDoc>([
+        ["c1:m1", { _id: "c1:m1", guildId: "g", channelId: "c1", expiresAt: new Date(NOW + DAY), msg: mk("m1", "u1", "edited later") }],
+        ["c1:m2", { _id: "c1:m2", guildId: "g", channelId: "c1", expiresAt: new Date(NOW + DAY), msg: mk("m2", "u2", "from db") }],
+    ]);
+    const pages: DeletedPageRow[] = [];
+    const events: AuditEvent[] = [];
+    const remembered: { id: string; a: unknown }[] = [];
+    const removed: string[] = [];
+    await saveAuditBatch([{ id: "1-0", event: ev }], {
+        insertMany: async (d) => { events.push(...d); },
+        savePages: async (r) => { pages.push(...r); },
+        copies: { find: async (ids) => ids.map((i) => copiesDb.get(i)).filter((d): d is CopyDoc => !!d), remove: async (ids) => { removed.push(...ids); } },
+        rememberAuthors: async (id, a) => { remembered.push({ id, a }); },
+    });
+    const doc = pages[0]?.doc;
+    check("worker page has the copies' messages", doc?.messages.length === 2 && doc.messages.some((m) => m.content === "from db"));
+    check("copy wins over the bot's cache", doc?.messages.find((m) => m.messageId === "m1")?.content === "edited later");
+    check("missing and count right", doc?.missing === 1 && doc.count === 4 && doc.missingIds?.join() === "m3");
+    check("the internal id list is not saved", !!doc && !("ids" in doc));
+    check("saved event has the full author list", (events[0]?.extra.authors as { id: string }[] | undefined)?.length === 2 && events[0]?.extra.missing === 1);
+    check("Details learns the authors", remembered[0]?.id === "dl_w" && ((remembered[0]?.a as { authors: unknown[] }).authors.length === 2));
+    check("deleted messages' copies removed once saved", removed.sort().join() === "c1:m1,c1:m2,c1:m3");
+
+    const redis = { get: async (k: string) => (k === "audit:pa:dl_w" ? JSON.stringify({ authors: [{ id: "u9", name: "N", count: 7 }], missing: 0 }) : null) };
+    const merged = await withPageAuthors(redis as never, { ...ev, extra: { pageId: "dl_w", authors: [], count: 4 } });
+    check("Details shows the worker's authors", (merged.extra.authors as { id: string }[])[0]?.id === "u9" && merged.extra.missing === 0);
+}
+
+/* ---------------------------------------------------------------- leftovers */
+{
+    const hidden = toSavedMessage(fakeMessage({ content: "", attachments: new Map() as never }));
+    check("withheld text is marked not available", hidden.content === null && hidden.incompleteFields.includes("content"));
+    const fileOnly = toSavedMessage(fakeMessage({ content: "" }));
+    check("a file-only message is not marked", fileOnly.content === "" && !fileOnly.incompleteFields.includes("content"));
+    const { createBurstMerger } = await import("../apps/bot/src/features/audit-log/burst");
+    const merger = createBurstMerger({ limit: 1, windowMs: 5000, sendSummary: () => {}, schedule: () => {} });
+    const purge = { event: "message_bulk_delete" } as AuditEvent;
+    check("purges are never merged into a summary", [1, 2, 3].every(() => merger.push("log", purge)));
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll checks passed");

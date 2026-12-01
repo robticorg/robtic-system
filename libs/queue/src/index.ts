@@ -31,3 +31,4 @@ export {
     type GatewayConflict,
 } from "./split-brain";
 export { AUDIT_STREAM, AUDIT_GROUPS, AUDIT_STREAM_MAXLEN, AUDIT_RECLAIM_IDLE_MS, streamClient, createAuditProducer, ensureAuditGroups, readAuditBatch, ackAudit, type StreamClient, type AuditProducer, type AuditGroup } from "./audit-stream";
+export { COPY_STREAM, COPY_GROUP, COPY_STREAM_MAXLEN, COPY_LOCK, createCopyProducer, ensureCopyGroup, readCopyBatch, ackCopies, holdCopierLock, type CopyProducer, type LockRedis } from "./copy-stream";

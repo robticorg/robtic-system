@@ -26,3 +26,20 @@ export async function recallAuditEvent(redis: Pick<Redis, "get">, id: string): P
         return null;
     }
 }
+
+/**
+ * A bulk delete's full author list, worked out by the worker from the message copies once the page is saved
+ * (`audit:pa:<pageId>`). The event's own list only had what discord.js remembered, so this one wins when it is there.
+ */
+export async function withPageAuthors(redis: Pick<Redis, "get">, e: AuditEvent): Promise<AuditEvent> {
+    const pageId = e.event === "message_bulk_delete" ? e.extra.pageId : null;
+    if (typeof pageId !== "string") return e;
+    const raw = await redis.get(`audit:pa:${pageId}`).catch(() => null);
+    if (!raw) return e;
+    try {
+        const a = JSON.parse(raw) as { authors?: unknown; missing?: unknown };
+        return { ...e, extra: { ...e.extra, ...(Array.isArray(a.authors) ? { authors: a.authors } : {}), ...(typeof a.missing === "number" ? { missing: a.missing } : {}) } };
+    } catch {
+        return e;
+    }
+}
