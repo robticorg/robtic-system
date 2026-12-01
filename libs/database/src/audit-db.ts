@@ -7,6 +7,8 @@ import type { AuditEvent } from "@typings/audit-event";
  */
 export const AUDIT_DB = "robtic_audit";
 export const AUDIT_COLLECTION = "events";
+/** Bulk deletes' pages (the deleted messages), by page id; each expires with its event. */
+export const AUDIT_PAGES_COLLECTION = "deleted_pages";
 
 export const AUDIT_INDEXES: { key: Record<string, 1 | -1>; name: string; expireAfterSeconds?: number }[] = [
     { key: { expiresAt: 1 }, name: "expiry", expireAfterSeconds: 0 },
@@ -17,6 +19,16 @@ export const AUDIT_INDEXES: { key: Record<string, 1 | -1>; name: string; expireA
 ];
 
 let connection: mongoose.Connection | null = null;
+
+/** The pages collection (call after connectAuditDb); makes its expiry index once. */
+export async function auditPagesCollection(): Promise<mongoose.mongo.Collection<{ _id: string; guildId: string; expiresAt: Date }>> {
+    if (!connection) throw new Error("Audit database not connected");
+    const col = connection.collection<{ _id: string; guildId: string; expiresAt: Date }>(AUDIT_PAGES_COLLECTION);
+    // The expiry index matters (pages leave after 90 days); a login that can't make it still saves pages.
+    await col.createIndexes([{ key: { expiresAt: 1 }, name: "expiry", expireAfterSeconds: 0 }, { key: { guildId: 1 }, name: "guild" }])
+        .catch((err: Error) => console.error(`[audit-db] deleted_pages indexes not created: ${err.message}`));
+    return col as unknown as mongoose.mongo.Collection<{ _id: string; guildId: string; expiresAt: Date }>;
+}
 
 /** Connects once (its own pool) and makes sure the indexes exist. */
 export async function connectAuditDb(uri: string): Promise<mongoose.mongo.Collection<AuditEvent>> {

@@ -9,7 +9,9 @@ const KEY = (id: string) => `audit:d:${id}`;
 
 export async function rememberAuditEvent(redis: Pick<Redis, "set">, e: AuditEvent): Promise<void> {
     const ttl = Math.max(60, Math.floor((e.expiresAt.getTime() - Date.now()) / 1000));
-    await redis.set(KEY(e._id), JSON.stringify(e), "EX", ttl);
+    // A bulk delete's messages live on its page (admins only), never in this copy.
+    const { page: _page, messages: _messages, ...extra } = e.extra;
+    await redis.set(KEY(e._id), JSON.stringify(e.event === "message_bulk_delete" ? { ...e, extra } : e), "EX", ttl);
 }
 
 export async function recallAuditEvent(redis: Pick<Redis, "get">, id: string): Promise<AuditEvent | null> {

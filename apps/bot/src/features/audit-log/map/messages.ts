@@ -1,4 +1,5 @@
 import type { AuditPart } from "../correlator";
+import type { DeletedAuthor, DeletedMessagesDoc } from "@typings/deleted-messages";
 import { actorOf, part, target, type UserLike } from "./common";
 
 /** The message fields read here (discord.js Message or PartialMessage). Text is null when the bot never had it. */
@@ -34,10 +35,16 @@ export function messageDeletePart(m: MessageLike): AuditPart | null {
     });
 }
 
-export function bulkDeletePart(messages: MessageLike[], guildId: string, channelId: string): AuditPart {
-    return part(guildId, "message_bulk_delete", target("channel", channelId), {
+/**
+ * A bulk delete: the deleted messages as a page (robtic.org/discord/deleted/<id>, saved by the worker in its own
+ * collection), and who lost how many. The page is the only part of `extra` the 8 KB cap leaves alone.
+ */
+export function bulkDeletePart(guildId: string, channelId: string, page: DeletedMessagesDoc | null, authors: DeletedAuthor[], count = page?.count ?? 0): AuditPart {
+    // No page (Logging off): only how many went.
+    if (!page) return part(guildId, "message_bulk_delete", target("channel", channelId), { channelId, extra: { count } });
+    return part(guildId, "message_bulk_delete", target("channel", channelId, page.channel.name), {
         channelId,
-        extra: { count: messages.length, messages: messages.map((m) => ({ id: m.id, authorId: m.author?.id ?? null, content: textOf(m) })) },
+        extra: { count, missing: page.missing, pageId: page.id, authors: authors.slice(0, 100), page },
     });
 }
 

@@ -4,6 +4,7 @@ import { hasModerationAccess } from "@bot/utils/access";
 import { scheduleShortcutCleanup } from "@bot/utils/prefix";
 import { STAFF_TIER_THRESHOLDS, type ShortcutDeleteMode } from "@constants";
 import { Logger } from "@logger";
+import { attribution } from "@bot/features/audit-log/attribution";
 import { parseChatUtilArgs, type ChatUtilArgs, type ChatUtilKey } from "./parse-chat-util-args";
 
 const CTX = "shortcuts";
@@ -38,6 +39,8 @@ export async function runChatUtilShortcut(
     if (!(await hasModerationAccess(member, key, STAFF_TIER_THRESHOLDS.staff))) return false;
 
     try {
+        // The bot does the purge; the log credits the member (Discord's audit entry names the bot).
+        if (key === "clear") attribution.record({ guildId: message.guild!.id, userId: member.id, userName: member.user.globalName || member.user.username, command: "clear", targets: [parsed.channel.id], channelId: parsed.channel.id, at: Date.now() });
         const result = await execute(key, parsed, message);
         if (!result) return false;
 

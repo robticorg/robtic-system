@@ -5,9 +5,15 @@ import type { AuditEvent } from "@typings/audit-event";
  * person who ran the command is the real author: commands are remembered for a short while with the ids they were
  * pointed at, and a bot action on one of those ids becomes that person's, marked "through the bot".
  */
-export interface CommandRun { guildId: string; userId: string; userName: string; command: string; targets: string[]; at: number }
+export interface CommandRun {
+    guildId: string; userId: string; userName: string; command: string; targets: string[]; at: number;
+    /** Where the command ran: a purge there (clear) is that person's, though Discord names the bot. */
+    channelId?: string | null;
+}
 
 const SNOWFLAKE = /^\d{15,22}$/;
+/** Commands that bulk delete in the channel they run in (/clear, !clear, a clear shortcut). */
+export const PURGE_COMMANDS: ReadonlySet<string> = new Set(["clear"]);
 
 /** Ids a slash command was pointed at: user, channel, role and mentionable options, and ids typed into text options. */
 export function commandTargets(options: readonly { type: number; value?: unknown; options?: readonly unknown[] }[] | null | undefined): string[] {
@@ -35,7 +41,8 @@ export function createAttribution(opts: { windowMs: number; max?: number }) {
     const max = opts.max ?? 500;
     return {
         record(run: CommandRun): void {
-            if (!run.targets.length) return;
+            const purge = !!run.channelId && PURGE_COMMANDS.has(run.command);
+            if (!run.targets.length && !purge) return;
             runs.push(run);
             if (runs.length > max) runs.splice(0, runs.length - max);
         },
@@ -47,7 +54,8 @@ export function createAttribution(opts: { windowMs: number; max?: number }) {
             for (let i = runs.length - 1; i >= 0; i--) {
                 const r = runs[i]!;
                 if (r.guildId !== e.guildId || at < r.at - 1_000 || at - r.at > opts.windowMs) continue;
-                if (!r.targets.some((t) => ids.has(t))) continue;
+                const purgeHere = e.event === "message_bulk_delete" && PURGE_COMMANDS.has(r.command) && !!r.channelId && r.channelId === e.channelId;
+                if (!purgeHere && !r.targets.some((t) => ids.has(t))) continue;
                 return { ...e, actor: { id: r.userId, name: r.userName, isBot: false }, extra: { ...e.extra, viaBot: true, command: r.command } };
             }
             return e;

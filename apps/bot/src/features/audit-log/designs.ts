@@ -137,5 +137,14 @@ export function detailsReply(e: AuditEvent, names: Names = NO_NAMES): MessageCre
     const s = summarize(e, names);
     const def = auditEventDef(e.event);
     const body = [`### ${def ? L(def.name, def.nameAr) : e.event}`, s.line, "", ...s.details.map((d) => (d.includes("\n") ? d : `- ${d}`)), "", `-# <t:${Math.floor(e.at.getTime() / 1000)}:f>`].join("\n");
-    return { embeds: [{ color: parseInt(AUDIT_COLORS[e.category].slice(1), 16), description: clip(body, 4000) }], allowedMentions: { parse: [] } };
+    const pageId = e.event === "message_bulk_delete" && typeof e.extra.pageId === "string" ? e.extra.pageId : null;
+    const link = pageId
+        ? [{ type: ComponentType.ActionRow, components: [{ type: ComponentType.Button, style: ButtonStyle.Link, url: deletedPageUrl(pageId), label: L("Open messages", "فتح الرسائل") }] }]
+        : [];
+    return { embeds: [{ color: parseInt(AUDIT_COLORS[e.category].slice(1), 16), description: clip(body, 4000) }], allowedMentions: { parse: [] }, ...(link.length ? { components: link as never } : {}) };
+}
+
+/** A bulk delete's page: the deleted messages, for the server's administrators only. */
+export function deletedPageUrl(id: string): string {
+    return `${(process.env.DELETED_PAGE_BASE_URL ?? "https://robtic.org/discord/deleted").replace(/\/+$/, "")}/${id}`;
 }

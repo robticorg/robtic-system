@@ -74,7 +74,7 @@ export default {
 
             // The audit log credits what the bot does for this command (a ban, a role, a nickname…) to this person.
             if (interaction.guildId) {
-                attribution.record({ guildId: interaction.guildId, userId: interaction.user.id, userName: interaction.user.globalName || interaction.user.username, command: interaction.commandName, targets: [...commandTargets(((interaction as { options?: { data?: unknown } }).options?.data ?? []) as never), ...("targetId" in interaction && typeof interaction.targetId === "string" ? [interaction.targetId] : [])], at: Date.now() });
+                attribution.record({ guildId: interaction.guildId, userId: interaction.user.id, userName: interaction.user.globalName || interaction.user.username, command: interaction.commandName, targets: [...commandTargets(((interaction as { options?: { data?: unknown } }).options?.data ?? []) as never), ...("targetId" in interaction && typeof interaction.targetId === "string" ? [interaction.targetId] : [])], at: Date.now(), channelId: interaction.channelId });
             }
             try {
                 await command.run(interaction, client);

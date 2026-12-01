@@ -260,9 +260,12 @@ export function summarize(e: AuditEvent, names: Names): Summary {
         const files = (x.attachments as string[] | undefined) ?? [];
         if (files.length) details.push(`${L("Attachments", "المرفقات")}: ${files.length}`);
     }
-    if (e.event === "message_bulk_delete" && Array.isArray(x.messages)) {
-        const msgs = (x.messages as { authorId: string | null; content: string | null }[]).filter((m) => m.content).slice(0, 10);
-        for (const m of msgs) details.push(`${user(m.authorId)}: ${String(m.content).slice(0, 120)}`);
+    // A bulk delete: whose messages went (no text in Discord: the page link shows them, admins only).
+    if (e.event === "message_bulk_delete") {
+        const authors = Array.isArray(x.authors) ? (x.authors as { id: string; count: number }[]) : [];
+        for (const w of authors.slice(0, 25)) details.push(`${user(w.id)} — ${n(w.count)} ${L(w.count === 1 ? "message" : "messages", "رسالة")}`);
+        if (authors.length > 25) details.push(L(`+${n(authors.length - 25)} more`, `+${n(authors.length - 25)} غيرهم`));
+        if (typeof x.missing === "number" && x.missing > 0) details.push(L(`Not saved: ${n(x.missing)}`, `غير محفوظة: ${n(x.missing)}`));
     }
     if ((e.event === "member_leave") && Array.isArray(x.roles) && x.roles.length) details.push(`${L("Roles", "الرتب")}: ${(x.roles as string[]).slice(0, 15).join(", ")}`);
     if (e.event.startsWith("overwrite_") && typeof x.overwriteId === "string") {

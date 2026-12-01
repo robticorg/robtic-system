@@ -11,6 +11,12 @@ export type AuditPart = Omit<AuditEvent, "_id" | "expiresAt" | "bot" | "category
     fallbackKey?: string;
 };
 
+/** The 8 KB cap, except a bulk delete's page: the worker saves that in its own collection, never in the event. */
+function capped(extra: Record<string, unknown>): Record<string, unknown> {
+    const { page, ...rest } = extra;
+    return page ? { ...capExtra(rest), page } : capExtra(rest);
+}
+
 type Kind = "gateway" | "audit";
 interface Waiting { kind: Kind; part: AuditPart; timer: unknown }
 
@@ -60,7 +66,7 @@ export function createCorrelator(opts: {
             reason: audit?.reason ?? gateway?.reason ?? null,
             auditEntryId,
             source: gateway && audit ? "both" : gateway ? "gateway" : "audit",
-            extra: capExtra({ ...(audit?.extra ?? {}), ...(gateway?.extra ?? {}) }),
+            extra: capped({ ...(audit?.extra ?? {}), ...(gateway?.extra ?? {}) }),
         };
         opts.emit(e);
     };
