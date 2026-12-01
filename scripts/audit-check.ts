@@ -37,8 +37,9 @@ const T0 = new Date("2026-11-30T12:00:00.000Z");
 
 /* ---------------------------------------------------------------- catalogue, ids, expiry */
 {
-    check("catalogue has 90 events", AUDIT_EVENTS.length === 90, String(AUDIT_EVENTS.length));
-    check("14 categories in page order", AUDIT_CATEGORIES.join(",") === "channels,threads,roles,members,moderation,messages,voice,invites,server,expressions,events,automod,other,robtic");
+    check("catalogue has 98 events", AUDIT_EVENTS.length === 98, String(AUDIT_EVENTS.length));
+    check("15 categories in page order", AUDIT_CATEGORIES.join(",") === "channels,threads,roles,members,moderation,messages,voice,invites,server,expressions,events,automod,tempvoice,other,robtic");
+    check("temp voice has its 8 events", AUDIT_EVENTS.filter((e) => e.category === "tempvoice").map((e) => e.key).join(",") === "tempvoice_open,tempvoice_close,tempvoice_rename,tempvoice_privacy,tempvoice_claim,tempvoice_transfer,tempvoice_block,tempvoice_kick");
     check("role given/removed are in Roles; boosts, tag, screening in Other", ["member_role_add", "member_role_remove"].every((k) => AUDIT_EVENTS.find((e) => e.key === k)?.category === "roles") && ["member_screening_pass", "member_boost_start", "member_boost_end", "member_tag_add", "member_tag_remove"].every((k) => AUDIT_EVENTS.find((e) => e.key === k)?.category === "other"));
     check("every event is in a known category", AUDIT_EVENTS.every((e) => (AUDIT_CATEGORIES as readonly string[]).includes(e.category)));
     check("event keys are unique", new Set(AUDIT_EVENTS.map((e) => e.key)).size === AUDIT_EVENTS.length);

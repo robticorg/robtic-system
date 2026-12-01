@@ -10,6 +10,7 @@ import { musicBotsInGuild, pickBot, pickProblem } from "@core/music";
 import { L } from "@utils";
 import { TV_PREFIX } from "../utils/board";
 import { applyOverwrites, closeRoom, isRoomChannel, setOwner } from "../functions/rooms";
+import { tvLog } from "../functions/log";
 
 // The board's controls (Documents/temp_voice.md §4). Each press finds the room it's for: the one the person is in,
 // or the room whose chat holds this board. A fixed board serves only rooms of a hub that uses it. Only the owner and
@@ -67,10 +68,13 @@ async function remember(ctx: Ctx, set: Record<string, unknown>): Promise<void> {
     if (ctx.s.rules.remember && ctx.member.id === ctx.room.ownerId) await TempVoiceRepository.savePref(ctx.channel.guild.id, ctx.room.ownerId, set);
 }
 
+const CHANGE: Record<"locked" | "hidden" | "chatLocked", [string, string]> = { locked: ["locked", "unlocked"], hidden: ["hidden", "shown"], chatLocked: ["chatLocked", "chatUnlocked"] };
+
 async function toggle(i: AnyI, ctx: Ctx, key: "locked" | "hidden" | "chatLocked", on: [string, string], off: [string, string]) {
     const value = !ctx.room[key];
     const room = (await TempVoiceRepository.update(ctx.room.channelId, { [key]: value })) ?? ctx.room;
     await applyOverwrites(ctx.channel, room, ctx.s).catch(() => null);
+    tvLog(ctx.channel.guild, "tempvoice_privacy", ctx.channel, ctx.member, { change: CHANGE[key][value ? 0 : 1] });
     await remember(ctx, { [key]: value });
     await reply(i, value ? L(...on) : L(...off));
 }
@@ -121,7 +125,7 @@ async function runControl(i: ButtonInteraction | StringSelectMenuInteraction, ac
             return i.reply({ components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)], flags: MessageFlags.Ephemeral });
         }
         case "claim": {
-            await setOwner(channel, room, ctx.member, ctx.s);
+            await setOwner(channel, room, ctx.member, ctx.s, { kind: "claim", by: ctx.member });
             return reply(i, L("👑 The room is yours now.", "👑 الغرفة صارت لك."));
         }
         case "delete": {
@@ -174,6 +178,7 @@ export const tvModalHandler: ComponentHandler<ModalSubmitInteraction> = {
             if (wait > 0) { const min = Math.ceil(wait / 60_000); return reply(i, L(`Discord allows 2 renames every 10 minutes. You can rename again in ${min} min.`, `ديسكورد يسمح بتغيير الاسم مرتين كل 10 دقايق. تقدر تغيره بعد ${min} دقيقة.`)); }
             const ok = await ctx.channel.setName(value.slice(0, TV_LIMITS.name), "Temp voice: renamed by its owner").then(() => true, () => false);
             if (!ok) return reply(i, L("Couldn't rename the room right now.", "ما قدرت أغير اسم الغرفة الحين."));
+            tvLog(ctx.channel.guild, "tempvoice_rename", ctx.channel, ctx.member, { name: value, from: ctx.room.name });
             await TempVoiceRepository.update(ctx.room.channelId, { name: value, renames: [...ctx.room.renames.filter((t) => Date.now() - t < 600_000), Date.now()] });
             await remember(ctx, { name: value });
             return reply(i, L(`✏️ Renamed to **${value}**.`, `✏️ صار اسمها **${value}**.`));
@@ -218,6 +223,7 @@ export const tvPickHandler: ComponentHandler<UserSelectMenuInteraction> = {
         let trusted = [...room.trusted];
         let blocked = [...room.blocked];
         let text = "";
+        const wasBlocked = room.blocked.includes(target.id);
         if (action === "trust") {
             if (trusted.includes(target.id)) { trusted = trusted.filter((x) => x !== target.id); text = L(`<@${target.id}> isn't trusted any more.`, `<@${target.id}> ما عاد موثوق.`); }
             else { trusted.push(target.id); blocked = blocked.filter((x) => x !== target.id); text = L(`✅ <@${target.id}> is trusted: they can join even when it's locked.`, `✅ <@${target.id}> صار موثوق: يقدر يدخل حتى لو مقفلة.`); }
@@ -235,6 +241,7 @@ export const tvPickHandler: ComponentHandler<UserSelectMenuInteraction> = {
             text = L(`📨 Invited <@${target.id}>: they can join even when it's locked.`, `📨 دعيت <@${target.id}>: يقدر يدخل حتى لو مقفلة.`);
         }
         const next = (await TempVoiceRepository.update(room.channelId, { trusted, blocked })) ?? room;
+        if (action === "block") tvLog(ctx.channel.guild, "tempvoice_block", ctx.channel, ctx.member, { member: target.id, blocked: !wasBlocked });
         await applyOverwrites(ctx.channel, next, ctx.s).catch(() => null);
         await remember(ctx, { trusted, blocked });
         return i.update({ content: text, components: [], allowedMentions: { parse: [] } });
@@ -251,9 +258,10 @@ export const tvPeopleHandler: ComponentHandler<StringSelectMenuInteraction> = {
         if (!target) return i.update({ content: L("They already left the room.", "طلع من الغرفة."), components: [] });
         if (action === "kick") {
             await target.voice.disconnect("Temp voice: kicked by the owner").catch(() => null);
+            tvLog(ctx.channel.guild, "tempvoice_kick", ctx.channel, ctx.member, { member: target.id });
             return i.update({ content: L(`👢 Kicked <@${target.id}>.`, `👢 طردت <@${target.id}>.`), components: [], allowedMentions: { parse: [] } });
         }
-        await setOwner(ctx.channel, ctx.room, target, ctx.s);
+        await setOwner(ctx.channel, ctx.room, target, ctx.s, { kind: "transfer", by: ctx.member });
         return i.update({ content: L(`🔁 The room is <@${target.id}>'s now.`, `🔁 الغرفة صارت لـ <@${target.id}>.`), components: [], allowedMentions: { parse: [] } });
     },
 };
@@ -264,6 +272,6 @@ export const tvConfirmHandler: ComponentHandler<ButtonInteraction> = {
         const ctx = await contextOf(i, "delete");
         if (!ctx) return;
         await i.update({ content: L("🗑️ Deleting the room…", "🗑️ جاري حذف الغرفة…"), components: [] }).catch(() => null);
-        await closeRoom(ctx.channel.guild, ctx.channel.id, ctx.s);
+        await closeRoom(ctx.channel.guild, ctx.channel.id, ctx.s, "owner", ctx.member);
     },
 };

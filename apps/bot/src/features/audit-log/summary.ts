@@ -230,6 +230,21 @@ export function summarize(e: AuditEvent, names: Names): Summary {
         automod_flag: () => L(`AutoMod flagged a message by ${tUser}`, `الأوتومود نبّه على رسالة ${tUser}`),
         automod_timeout: () => L(`AutoMod timed out ${tUser}`, `الأوتومود أعطى تايم أوت لـ ${tUser}`),
         automod_quarantine: () => L(`AutoMod quarantined ${tUser}`, `الأوتومود عزل ${tUser}`),
+        // Temp voice (features/tempvoice/functions/log.ts): the room is the target, the person in extra.member / extra.to.
+        tempvoice_open: () => L(`${a} opened ${chan(e.channelId)}${x.hub ? ` (${x.hub})` : ""}`, `${a} فتح ${chan(e.channelId)}${x.hub ? ` (${x.hub})` : ""}`),
+        tempvoice_close: () => L(`${bold(t?.name)} was closed${x.why === "owner" ? ` by ${a}` : x.why === "empty" ? " (empty)" : ""}`, `انقفلت ${bold(t?.name)}${x.why === "owner" ? ` بواسطة ${a}` : x.why === "empty" ? " (فاضية)" : ""}`),
+        tempvoice_rename: () => L(`${a} renamed ${chan(e.channelId)} to ${bold(String(x.name ?? ""))}`, `${a} غيّر اسم ${chan(e.channelId)} إلى ${bold(String(x.name ?? ""))}`),
+        tempvoice_privacy: () => {
+            const what: Record<string, [string, string]> = { locked: ["locked", "قفل"], unlocked: ["unlocked", "فتح"], hidden: ["hid", "أخفى"], shown: ["showed", "أظهر"], chatLocked: ["locked the chat of", "قفل شات"], chatUnlocked: ["opened the chat of", "فتح شات"] };
+            const [en, ar] = what[String(x.change)] ?? ["changed", "عدّل"];
+            return L(`${a} ${en} ${chan(e.channelId)}`, `${a} ${ar} ${chan(e.channelId)}`);
+        },
+        tempvoice_claim: () => L(`${a} claimed ${chan(e.channelId)}`, `${a} أخذ ${chan(e.channelId)}`),
+        tempvoice_transfer: () => L(`${a} gave ${chan(e.channelId)} to ${user(x.to as string)}`, `${a} نقل ${chan(e.channelId)} إلى ${user(x.to as string)}`),
+        tempvoice_block: () => (x.blocked === false
+            ? L(`${a} unblocked ${user(x.member as string)} from ${chan(e.channelId)}`, `${a} فك حظر ${user(x.member as string)} من ${chan(e.channelId)}`)
+            : L(`${a} blocked ${user(x.member as string)} from ${chan(e.channelId)}`, `${a} حظر ${user(x.member as string)} من ${chan(e.channelId)}`)),
+        tempvoice_kick: () => L(`${a} kicked ${user(x.member as string)} from ${chan(e.channelId)}`, `${a} طرد ${user(x.member as string)} من ${chan(e.channelId)}`),
     };
     const line = (lines[e.event] ?? (() => `${a} — ${e.event} — ${t?.name ?? ""}`))();
 

@@ -7,6 +7,7 @@ import { musicBotsInGuild } from "@core/music";
 import { Logger } from "@logger";
 import { L } from "@utils";
 import { boardMessage } from "../utils/board";
+import { tvLog } from "./log";
 
 // Rooms: made when a member joins a hub, kept in `tempvoicerooms`, deleted once empty for the hub's delay.
 // In memory: which channels are rooms (so most voice events never touch the database), the delete timers, and the
@@ -127,6 +128,7 @@ export async function makeRoom(member: GuildMember, hubChannel: VoiceChannel, hu
             await markEmpty(guild, room, s);
         } else await TempVoiceRepository.update(channel.id, { members: humans(channel), emptySince: null });
         await moveOwnerRole(guild, hub, null, member.id);
+        tvLog(guild, "tempvoice_open", { id: channel.id, name }, member, { hub: hub.name });
 
         if (hub.boardPlacement === "room") {
             const msg = await channel.send(boardMessage(s.board.look, s.board.controls, hub)).catch((e) => { Logger.warn(`Guild ${guild.id}: board not posted: ${(e as Error).message}`, CTX); return null; });
@@ -138,17 +140,19 @@ export async function makeRoom(member: GuildMember, hubChannel: VoiceChannel, hu
 }
 
 /** Gives a room to someone else (Claim, Transfer, or the owner made another room). */
-export async function setOwner(channel: VoiceChannel, room: ITempVoiceRoom, to: GuildMember, s: ResolvedTempVoice): Promise<ITempVoiceRoom> {
+export async function setOwner(channel: VoiceChannel, room: ITempVoiceRoom, to: GuildMember, s: ResolvedTempVoice, how: { kind: "claim" | "transfer"; by: GuildMember | null } = { kind: "transfer", by: null }): Promise<ITempVoiceRoom> {
     const next = (await TempVoiceRepository.update(channel.id, { ownerId: to.id, ownerName: to.user.username, trusted: room.trusted.filter((id) => id !== to.id), blocked: room.blocked.filter((id) => id !== to.id) })) ?? room;
     await applyOverwrites(channel, next, s).catch(() => null);
     const hub = s.hubs.find((h) => h.id === room.hubId);
     const stillOwns = await TempVoiceRepository.ownedBy(channel.guild.id, room.ownerId);
     await moveOwnerRole(channel.guild, hub, stillOwns ? null : room.ownerId, to.id);
+    if (how.kind === "claim") tvLog(channel.guild, "tempvoice_claim", channel, to, { from: room.ownerId });
+    else tvLog(channel.guild, "tempvoice_transfer", channel, how.by, { from: room.ownerId, to: to.id });
     return next;
 }
 
 /** Deletes a room: the channel, its record, the owner role, and a music bot brought into it leaves. */
-export async function closeRoom(guild: Guild, channelId: string, s: ResolvedTempVoice | null): Promise<void> {
+export async function closeRoom(guild: Guild, channelId: string, s: ResolvedTempVoice | null, why: "empty" | "owner" | "manual" = "empty", by: GuildMember | null = null): Promise<void> {
     const room = await TempVoiceRepository.room(channelId);
     cancelDelete(channelId);
     if (roomChannels.delete(channelId)) {
@@ -157,6 +161,7 @@ export async function closeRoom(guild: Guild, channelId: string, s: ResolvedTemp
     }
     if (!room) return;
     await TempVoiceRepository.close(channelId);
+    tvLog(guild, "tempvoice_close", { id: channelId, name: room.name || (guild.channels.cache.get(channelId)?.name ?? "room") }, by, { why, hub: s?.hubs.find((h) => h.id === room.hubId)?.name ?? null }, { gone: true });
     for (const bot of musicBotsInGuild(guild.id)) if (bot.connectedChannelId === channelId) bot.leaveVoice();
     await guild.channels.cache.get(channelId)?.delete("Temp voice: the room is empty").catch(() => null);
     const hub = s?.hubs.find((h) => h.id === room.hubId);
@@ -249,5 +254,5 @@ export async function recoverRooms(client: Guild["client"]): Promise<void> {
 /** A room deleted by hand: forget it (and give back the owner role). */
 export async function onChannelDeleted(guild: Guild, channelId: string): Promise<void> {
     if (!isRoomChannel(channelId)) return;
-    await closeRoom(guild, channelId, await TempVoiceRepository.settings(guild.id));
+    await closeRoom(guild, channelId, await TempVoiceRepository.settings(guild.id), "manual");
 }
