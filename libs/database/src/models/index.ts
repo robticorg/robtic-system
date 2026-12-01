@@ -1,5 +1,6 @@
 export { User, type IUser } from "./User";
 export { Punishment, type IPunishment } from "./Punishment";
+export { WarnCounter, type IWarnCounter } from "./WarnCounter";
 export { ActivityXP, type IActivityXP } from "./ActivityXP";
 export { Membership, type IMembership } from "./Membership";
 export { ServiceTier, type IServiceTier } from "./ServiceTier";

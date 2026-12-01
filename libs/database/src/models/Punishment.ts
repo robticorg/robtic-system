@@ -12,6 +12,11 @@ export interface IPunishment extends Document {
     active: boolean;
     appealed: boolean;
     appealReason: string | null;
+    /** Warnings only: the server's warning number (1, 2, 3…), never reused. */
+    warnNo: number | null;
+    /** Who removed it (a warning removed with /warn remove or the dashboard), and when. */
+    removedBy: string | null;
+    removedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -34,6 +39,9 @@ const punishmentSchema = new Schema<IPunishment>(
         active: { type: Boolean, default: true, index: true },
         appealed: { type: Boolean, default: false },
         appealReason: { type: String, default: null },
+        warnNo: { type: Number, default: null },
+        removedBy: { type: String, default: null },
+        removedAt: { type: Date, default: null },
     },
     { timestamps: true }
 );
@@ -41,5 +49,7 @@ const punishmentSchema = new Schema<IPunishment>(
 punishmentSchema.index({ guildId: 1, caseId: 1 }, { unique: true });
 punishmentSchema.index({ guildId: 1, userId: 1, active: 1 });
 punishmentSchema.index({ expiresAt: 1, active: 1 });
+// A warning number is unique in its server (only warnings have one).
+punishmentSchema.index({ guildId: 1, warnNo: 1 }, { unique: true, partialFilterExpression: { warnNo: { $type: "number" } } });
 
 export const Punishment = model<IPunishment>("Punishment", punishmentSchema);

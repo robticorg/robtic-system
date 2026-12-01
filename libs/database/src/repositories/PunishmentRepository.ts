@@ -1,8 +1,8 @@
 import { Punishment, type IPunishment } from "@database/models/Punishment";
-import { MEMBER_PUNISHMENTS, PUNISHMENT_POINTS } from "@constants";
-
-/** Which points a stored case type is worth (jails are stored as "ban"/"tempban"). */
-const POINTS_BY_TYPE: Record<string, keyof typeof PUNISHMENT_POINTS> = { warn: "warn", mute: "mute", ban: "ban", tempban: "ban" };
+import { WarnCounter } from "@database/models/WarnCounter";
+import { PunishConfigRepository } from "@database/repositories/PunishConfigRepository";
+import { MEMBER_PUNISHMENTS } from "@constants";
+import { levelPoints, warnPointsOf } from "@constants/warnings";
 import { L } from "@utils/lang-context";
 
 /** How many times a new case retries when another one took its number at the same moment. */
@@ -77,8 +77,55 @@ export class PunishmentRepository {
             { $match: { guildId, userId, appealed: { $ne: true } } },
             { $group: { _id: "$type", count: { $sum: 1 } } },
         ]);
-        const points = rows.reduce((sum, r) => sum + r.count * (PUNISHMENT_POINTS[POINTS_BY_TYPE[r._id] ?? "warn"] ?? 0), 0);
-        return Math.min(100, points);
+        const warnPoints = warnPointsOf(await PunishConfigRepository.getCached(guildId).catch(() => null));
+        return levelPoints(Object.fromEntries(rows.map((r) => [r._id, r.count])), warnPoints);
+    }
+
+    /* ---------------------------------------------------------------- warnings: numbered per server */
+
+    /**
+     * Gives the server's older warnings their numbers, once (oldest first), and makes sure its counter is past the
+     * highest. Safe to call any time: warnings that already have a number are left alone.
+     */
+    static async ensureWarnNumbers(guildId: string): Promise<void> {
+        const counter = await WarnCounter.findOne({ guildId }).lean();
+        const missing = await Punishment.find({ guildId, type: "warn", warnNo: null }, { _id: 1 }).sort({ createdAt: 1 }).lean();
+        if (counter && missing.length === 0) return;
+        const top = await Punishment.findOne({ guildId, type: "warn", warnNo: { $ne: null } }, { warnNo: 1 }).sort({ warnNo: -1 }).lean();
+        let next = Math.max(top?.warnNo ?? 0, counter?.last ?? 0);
+        for (const w of missing) {
+            next += 1;
+            await Punishment.updateOne({ _id: w._id, warnNo: null }, { $set: { warnNo: next } }).catch(() => null);
+        }
+        await WarnCounter.updateOne({ guildId }, { $max: { last: next } }, { upsert: true });
+    }
+
+    /** The server's next warning number (atomic, never reused). */
+    static async nextWarnNo(guildId: string): Promise<number> {
+        await this.ensureWarnNumbers(guildId);
+        const c = await WarnCounter.findOneAndUpdate({ guildId }, { $inc: { last: 1 } }, { upsert: true, returnDocument: "after" }).lean();
+        return c!.last;
+    }
+
+    /** A member's warnings that still count, newest first. */
+    static async activeWarns(guildId: string, userId: string): Promise<IPunishment[]> {
+        await this.ensureWarnNumbers(guildId);
+        return Punishment.find({ guildId, userId, type: "warn", appealed: { $ne: true } }).sort({ createdAt: -1 });
+    }
+
+    /** One warning by its number in this server. */
+    static async findWarn(guildId: string, warnNo: number): Promise<IPunishment | null> {
+        await this.ensureWarnNumbers(guildId);
+        return Punishment.findOne({ guildId, type: "warn", warnNo });
+    }
+
+    /** Removes a warning: it stops counting and leaves the list, and stays in the history with who and why. */
+    static async removeWarn(guildId: string, warnNo: number, removedBy: string, reason: string | null): Promise<IPunishment | null> {
+        return Punishment.findOneAndUpdate(
+            { guildId, type: "warn", warnNo, appealed: { $ne: true } },
+            { $set: { appealed: true, active: false, appealReason: reason, removedBy, removedAt: new Date() } },
+            { returnDocument: "after" },
+        );
     }
 
     /** The punishment step a level reaches; `name` is in the current language. */
