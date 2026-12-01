@@ -12,6 +12,8 @@ export interface CommandRun {
 }
 
 const SNOWFLAKE = /^\d{15,22}$/;
+/** Commands that bulk delete in the channel they run in (/clear, !clear, a clear shortcut). */
+export const PURGE_COMMANDS: ReadonlySet<string> = new Set(["clear"]);
 
 /** Ids a slash command was pointed at: user, channel, role and mentionable options, and ids typed into text options. */
 export function commandTargets(options: readonly { type: number; value?: unknown; options?: readonly unknown[] }[] | null | undefined): string[] {
@@ -39,7 +41,8 @@ export function createAttribution(opts: { windowMs: number; max?: number }) {
     const max = opts.max ?? 500;
     return {
         record(run: CommandRun): void {
-            if (!run.targets.length && !run.channelId) return;
+            const purge = !!run.channelId && PURGE_COMMANDS.has(run.command);
+            if (!run.targets.length && !purge) return;
             runs.push(run);
             if (runs.length > max) runs.splice(0, runs.length - max);
         },
@@ -51,7 +54,7 @@ export function createAttribution(opts: { windowMs: number; max?: number }) {
             for (let i = runs.length - 1; i >= 0; i--) {
                 const r = runs[i]!;
                 if (r.guildId !== e.guildId || at < r.at - 1_000 || at - r.at > opts.windowMs) continue;
-                const purgeHere = e.event === "message_bulk_delete" && !!r.channelId && r.channelId === e.channelId;
+                const purgeHere = e.event === "message_bulk_delete" && PURGE_COMMANDS.has(r.command) && !!r.channelId && r.channelId === e.channelId;
                 if (!purgeHere && !r.targets.some((t) => ids.has(t))) continue;
                 return { ...e, actor: { id: r.userId, name: r.userName, isBot: false }, extra: { ...e.extra, viaBot: true, command: r.command } };
             }

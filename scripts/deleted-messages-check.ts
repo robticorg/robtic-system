@@ -7,6 +7,8 @@ import {
     applyReaction, buildDeletedPage, copyKey, newPageId, readCopies, saveCopy, toSavedMessage, ttlFor, updateCopy, type CopyMessageLike,
 } from "../apps/bot/src/features/audit-log/message-copy";
 import type { SavedMessage } from "@typings/deleted-messages";
+import { applyEdit, PAGE_MAX_BYTES, REACTORS_MAX, EDITS_MAX, BULK_REDIS_TIMEOUT_MS } from "../apps/bot/src/features/audit-log/message-copy";
+import { AUDIT_CORRELATION_WINDOW_MS } from "../apps/bot/src/features/audit-log";
 import type { AuditEvent } from "@typings/audit-event";
 import { auditExpiry } from "@constants";
 import { createCorrelator } from "../apps/bot/src/features/audit-log/correlator";
@@ -207,6 +209,63 @@ const fakeMessage = (over: Partial<CopyMessageLike> = {}): CopyMessageLike => ({
     let stored = "";
     await rememberAuditEvent({ set: async (_k: string, v: string) => { stored = v; return "OK"; } } as never, e);
     check("the Details copy in Redis holds no page", stored.length > 0 && !stored.includes("SECRET TEXT") && stored.includes("dl_abc"));
+}
+
+/* ---------------------------------------------------------------- review fixes */
+{
+    // C1: nothing grows without limit; a page always fits; a page that fails to save never blocks the events.
+    const base = toSavedMessage(fakeMessage());
+    let r = base;
+    for (let i = 0; i < REACTORS_MAX + 5; i++) r = applyReaction(r, { id: null, name: "🔥", animated: false }, `u${i}`, true);
+    check("reactors per emoji are capped", r.reactions?.[0]?.userIds.length === REACTORS_MAX, String(r.reactions?.[0]?.userIds.length));
+
+    let e = base;
+    for (let i = 0; i < EDITS_MAX + 7; i++) e = applyEdit(e, { ...toSavedMessage(fakeMessage({ content: `v${i}` })), editedAt: null });
+    check("edit history keeps only the last edits", e.editHistory.length === EDITS_MAX && e.editHistory.at(-1)?.after === `v${EDITS_MAX + 6}` && e.revision === EDITS_MAX + 7);
+    const same = applyEdit(base, { ...toSavedMessage(fakeMessage()), embeds: [{ type: "rich", title: "t", url: null, hasImage: false, hasThumbnail: false, fieldCount: 0 }] });
+    check("an embed loading is not an edit", same.revision === 0 && same.editHistory.length === 0 && same.embeds.length === 1);
+
+    const fat = (id: string): SavedMessage => ({
+        ...toSavedMessage(fakeMessage({ id, content: "z".repeat(4000) })),
+        editHistory: Array.from({ length: 10 }, () => ({ at: null, before: "b".repeat(4000), after: "a".repeat(4000) })),
+        reactions: Array.from({ length: 20 }, (_, k) => ({ emoji: { id: String(k), name: `e${k}`, animated: false }, userIds: Array.from({ length: 100 }, (_, j) => `1${String(j).padStart(17, "0")}`) })),
+    });
+    const many = new Map(Array.from({ length: 100 }, (_, i) => [`m${i}`, fat(`m${i}`)] as const));
+    const big = buildDeletedPage({ id: "dl_big", guild: { id: "g", name: null, iconUrl: null }, channel: { id: "c1", name: "x" }, deletedIds: [...many.keys()], copies: many, cached: new Map() });
+    const bytes = new TextEncoder().encode(JSON.stringify(big.page)).length;
+    check("a huge page is trimmed to fit", bytes <= PAGE_MAX_BYTES && big.page.truncated === true, String(bytes));
+    check("a trimmed page keeps every message", big.page.messages.length === 100 && big.authors[0]?.count === 100);
+
+    const ev2: AuditEvent = {
+        _id: "g:9", guildId: "g", bot: "system", category: "messages", event: "message_bulk_delete", at: new Date(NOW), expiresAt: new Date(NOW + 90 * DAY),
+        actor: null, target: null, channelId: "c1", changes: [], reason: null, auditEntryId: null, source: "gateway", extra: { pageId: "dl_q", page: { id: "dl_q", messages: [] } },
+    };
+    const other: AuditEvent = { ...ev2, _id: "g:10", event: "channel_delete", extra: {} };
+    const kept: AuditEvent[] = [];
+    const acked = await saveAuditBatch([{ id: "1-0", event: ev2 }, { id: "2-0", event: other }], {
+        insertMany: async (docs) => { kept.push(...docs); },
+        savePages: async () => { throw Object.assign(new Error("BSONObj size too large"), { code: 10334 }); },
+    });
+    check("a page that can't be saved doesn't block the batch", acked.length === 2 && kept.length === 2 && !("page" in kept[0]!.extra));
+
+    // I1: only a purge command claims a bot purge in its channel.
+    const att = createAttribution({ windowMs: 30_000 });
+    const bot = { id: "bot", name: "Robtic", isBot: true };
+    const purge = (): AuditEvent => ({ ...ev2, actor: bot, extra: {}, at: new Date(NOW + 1500) });
+    att.record({ guildId: "g", userId: "mod", userName: "Mod", command: "clear", targets: [], channelId: "c1", at: NOW });
+    att.record({ guildId: "g", userId: "kid", userName: "Kid", command: "rank", targets: [], channelId: "c1", at: NOW + 1000 });
+    check("another command in the channel doesn't take the purge", att.apply(purge(), "bot").actor?.id === "mod");
+
+    // I2: Redis gets less time than the correlation window.
+    check("Redis read times out well inside the correlation window", BULK_REDIS_TIMEOUT_MS * 2 <= AUDIT_CORRELATION_WINDOW_MS);
+
+    // I4: Logging off → counts only, no page.
+    const noPage = bulkDeletePart("g", "c1", null, [], 5);
+    check("Logging off: no page, just the count", !("page" in noPage.extra) && !("pageId" in noPage.extra) && noPage.extra.count === 5);
+
+    // I5: the ids of messages that weren't saved.
+    const { page: pg } = buildDeletedPage({ id: "dl_m", guild: { id: "g", name: null, iconUrl: null }, channel: { id: "c1", name: "x" }, deletedIds: ["a", "b"], copies: new Map(), cached: new Map() });
+    check("missing ids kept", pg.missingIds?.join() === "a,b" && pg.missing === 2);
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll checks passed");

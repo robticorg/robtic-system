@@ -24,7 +24,9 @@ let connection: mongoose.Connection | null = null;
 export async function auditPagesCollection(): Promise<mongoose.mongo.Collection<{ _id: string; guildId: string; expiresAt: Date }>> {
     if (!connection) throw new Error("Audit database not connected");
     const col = connection.collection<{ _id: string; guildId: string; expiresAt: Date }>(AUDIT_PAGES_COLLECTION);
-    await col.createIndexes([{ key: { expiresAt: 1 }, name: "expiry", expireAfterSeconds: 0 }, { key: { guildId: 1 }, name: "guild" }]);
+    // The expiry index matters (pages leave after 90 days); a login that can't make it still saves pages.
+    await col.createIndexes([{ key: { expiresAt: 1 }, name: "expiry", expireAfterSeconds: 0 }, { key: { guildId: 1 }, name: "guild" }])
+        .catch((err: Error) => console.error(`[audit-db] deleted_pages indexes not created: ${err.message}`));
     return col as unknown as mongoose.mongo.Collection<{ _id: string; guildId: string; expiresAt: Date }>;
 }
 

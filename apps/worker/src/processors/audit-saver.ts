@@ -35,6 +35,8 @@ const isDuplicateOnly = (err: unknown): boolean => {
     return list.length > 0 ? list.every((w) => w.code === 11000) : e?.code === 11000;
 };
 
+const isTransient = (err: unknown): boolean => /Network|ServerSelection|Timeout|NotWritablePrimary|Interrupted/i.test(String((err as { name?: string })?.name ?? "") + String((err as { message?: string })?.message ?? ""));
+
 /**
  * Saves one batch and returns the stream ids to ack. Every event has a deterministic `_id`, so an event saved before
  * (a redelivery after a crash) fails only with duplicate-key errors — those count as saved. Anything else throws, and
@@ -43,8 +45,16 @@ const isDuplicateOnly = (err: unknown): boolean => {
 export async function saveAuditBatch(batch: { id: string; event: AuditEvent }[], store: AuditStore): Promise<string[]> {
     if (!batch.length) return [];
     const { events, pages } = splitPages(batch.map((b) => b.event));
-    // Pages first: an event is never saved pointing at a page that was not.
-    if (pages.length && store.savePages) await store.savePages(pages);
+    // Pages first: an event is never saved pointing at a page that was not. A database that is down retries the batch;
+    // any other failure (a page Mongo refuses) loses that page only, never the batch.
+    if (pages.length && store.savePages) {
+        try {
+            await store.savePages(pages);
+        } catch (err) {
+            if (isTransient(err)) throw err;
+            Logger.error(`deleted-messages page(s) not saved, events kept: ${(err as Error).message}`, CTX);
+        }
+    }
     try {
         await store.insertMany(events);
     } catch (err) {

@@ -14,6 +14,12 @@ import {
 
 export const COPY_TTL_S = 3 * 24 * 60 * 60;
 export const COPY_TEXT_MAX = 4000;
+/** Limits, so no copy and no page can grow without end (a page must stay far under Mongo's 16 MB). */
+export const REACTORS_MAX = 100;
+export const EDITS_MAX = 10;
+export const PAGE_MAX_BYTES = 2_000_000;
+/** How long a bulk delete waits for Redis: well inside the audit log's 3 s correlation window. */
+export const BULK_REDIS_TIMEOUT_MS = 750;
 
 export const copyKey = (channelId: string, messageId: string) => `msg:c:${channelId}:${messageId}`;
 
@@ -166,7 +172,7 @@ export function toSavedMessage(m: CopyMessageLike): SavedMessage {
     const reactions = m.reactions
         ? [...m.reactions.cache.values()]
             .filter((r) => r.emoji.name)
-            .map((r) => ({ emoji: { id: r.emoji.id ?? null, name: r.emoji.name!, animated: Boolean(r.emoji.animated) }, userIds: [...r.users.cache.keys()] }))
+            .map((r) => ({ emoji: { id: r.emoji.id ?? null, name: r.emoji.name!, animated: Boolean(r.emoji.animated) }, userIds: [...r.users.cache.keys()].slice(0, REACTORS_MAX) }))
         : [];
     return {
         messageId: m.id,
@@ -235,11 +241,26 @@ export function applyReaction(s: SavedMessage, emoji: ReactionEmoji, userId: str
     let r = list.find((x) => sameEmoji(x.emoji, emoji));
     if (added) {
         if (!r) list.push((r = { emoji, userIds: [] }));
-        if (!r.userIds.includes(userId)) r.userIds.push(userId);
+        if (!r.userIds.includes(userId) && r.userIds.length < REACTORS_MAX) r.userIds.push(userId);
     } else if (r) {
         r.userIds = r.userIds.filter((id) => id !== userId);
     }
     return { ...s, reactions: list.filter((x) => x.userIds.length > 0) };
+}
+
+/**
+ * An edit: new text goes into the history (only the last EDITS_MAX kept); the same text (an embed loading, a file
+ * finishing) only refreshes embeds, files and components.
+ */
+export function applyEdit(s: SavedMessage, now: SavedMessage): SavedMessage {
+    if (now.content === s.content) return { ...s, embeds: now.embeds, attachments: now.attachments, components: now.components };
+    return {
+        ...now,
+        author: now.author ?? s.author,
+        reactions: s.reactions,
+        revision: s.revision + 1,
+        editHistory: [...s.editHistory, { at: now.editedAt, before: s.content, after: now.content }].slice(-EDITS_MAX),
+    };
 }
 
 /* ---------------------------------------------------------------- the page */
@@ -259,9 +280,11 @@ export interface DeletedPageInput {
 /** The page for one bulk delete, and who lost messages (most first). */
 export function buildDeletedPage(input: DeletedPageInput): { page: DeletedMessagesDoc; authors: DeletedAuthor[] } {
     const found: SavedMessage[] = [];
+    const missingIds: string[] = [];
     for (const id of input.deletedIds) {
         const s = input.copies.get(id) ?? input.cached.get(id);
         if (s) found.push(s);
+        else missingIds.push(id);
     }
     found.sort((a, b) => (Date.parse(a.createdAt ?? "") || 0) - (Date.parse(b.createdAt ?? "") || 0));
 
@@ -278,17 +301,42 @@ export function buildDeletedPage(input: DeletedPageInput): { page: DeletedMessag
     });
 
     return {
-        page: {
+        page: fitPage({
             format: DELETED_FORMAT,
             id: input.id,
             generatedAt: new Date(input.now ?? Date.now()).toISOString(),
             guild: input.guild,
             channel: input.channel,
             count: input.deletedIds.length,
-            missing: input.deletedIds.length - found.length,
+            missing: missingIds.length,
+            missingIds: missingIds.slice(0, 100),
             users,
             messages,
-        },
+        }),
         authors: [...counts.values()].sort((a, b) => b.count - a.count),
     };
+}
+
+const sizeOf = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
+
+/**
+ * Keeps a page under PAGE_MAX_BYTES, cutting the least useful first: edit histories, then who reacted (the emoji
+ * stay), then long text, embeds and components. Every message stays; the page says it was trimmed.
+ */
+export function fitPage(page: DeletedMessagesDoc, max = PAGE_MAX_BYTES): DeletedMessagesDoc {
+    if (sizeOf(page) <= max) return page;
+    const steps: ((m: TranscriptMessageView) => TranscriptMessageView)[] = [
+        (m) => ({ ...m, editHistory: [] }),
+        (m) => ({ ...m, reactions: (m.reactions ?? []).map((r) => ({ emoji: r.emoji, userIds: r.userIds.slice(0, 1) })) }),
+        (m) => ({ ...m, content: m.content ? m.content.slice(0, 1000) : m.content, embeds: m.embeds.map((e) => ({ ...e, description: e.description ? e.description.slice(0, 300) : e.description, fields: [] })) }),
+        (m) => ({ ...m, content: m.content ? m.content.slice(0, 200) : m.content, embeds: [], components: [] }),
+    ];
+    let out = { ...page, truncated: true };
+    for (const step of steps) {
+        out = { ...out, messages: out.messages.map(step) };
+        if (sizeOf(out) <= max) return out;
+    }
+    // Still too big (thousands of ids?): keep the newest messages that fit.
+    while (out.messages.length && sizeOf(out) > max) out = { ...out, messages: out.messages.slice(1) };
+    return out;
 }

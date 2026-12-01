@@ -2,7 +2,7 @@ import { Events, type Message, type MessageReaction, type PartialMessage, type P
 import type { EventConfig } from "@typings/event";
 import { getRedis, isRedisConfigured } from "@queue";
 import { isFeatureEnabled } from "@core/features";
-import { applyReaction, copyKey, saveCopy, toSavedMessage, updateCopy, type CopyMessageLike } from "@bot/features/audit-log/message-copy";
+import { applyEdit, applyReaction, copyKey, saveCopy, toSavedMessage, updateCopy, type CopyMessageLike } from "@bot/features/audit-log/message-copy";
 
 /**
  * Keeps the bulk delete log's message copies current (3 days in Redis): a new message is copied, an edit or a
@@ -42,9 +42,7 @@ export default [
         execute: (_before: Message | PartialMessage, after: Message) => quiet((async () => {
             if (after.partial || !(await wanted(after))) return;
             const now = toSavedMessage(after as unknown as CopyMessageLike);
-            await updateCopy(getRedis(), after.channelId, after.id, (s) => (s.content === now.content
-                ? { ...s, embeds: now.embeds, attachments: now.attachments, components: now.components }
-                : { ...now, author: now.author ?? s.author, reactions: s.reactions, revision: s.revision + 1, editHistory: [...s.editHistory, { at: now.editedAt, before: s.content, after: now.content }] }));
+            await updateCopy(getRedis(), after.channelId, after.id, (s) => applyEdit(s, now));
         })()),
     } satisfies EventConfig<Events.MessageUpdate>,
     { name: Events.MessageReactionAdd, execute: onReaction(true) } satisfies EventConfig<Events.MessageReactionAdd>,

@@ -67,8 +67,11 @@ export interface DeletedMessagesDoc {
     channel: { id: string; name: string | null };
     /** Messages the purge removed (Discord's count). */
     count: number;
-    /** Of those, how many the bot had no copy of. */
+    /** Of those, how many the bot had no copy of, and their ids (at most 100). */
     missing: number;
+    missingIds?: string[];
+    /** Trimmed to fit (edit history, reactions or long text cut). */
+    truncated?: boolean;
     users: Record<string, TranscriptUser>;
     /** Oldest first. */
     messages: TranscriptMessageView[];
