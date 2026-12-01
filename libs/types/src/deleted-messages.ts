@@ -72,6 +72,8 @@ export interface DeletedMessagesDoc {
     missingIds?: string[];
     /** Trimmed to fit (edit history, reactions or long text cut). */
     truncated?: boolean;
+    /** Internal (bot → worker): every deleted id the worker looks up in the copies. Removed before saving. */
+    ids?: string[];
     users: Record<string, TranscriptUser>;
     /** Oldest first. */
     messages: TranscriptMessageView[];
@@ -81,3 +83,19 @@ export interface DeletedMessagesDoc {
 }
 
 export interface DeletedAuthor { id: string; name: string; count: number }
+
+/* ---------------------------------------------------------------- message copies (robtic_audit.message_copies) */
+
+/** What the bot sends down the `msg:copies` stream; the worker applies it to the copy in MongoDB. */
+export type CopyOp =
+    | { op: "save"; guildId: string; channelId: string; msg: SavedMessage }
+    | { op: "edit"; channelId: string; messageId: string; msg: SavedMessage }
+    | { op: "react"; channelId: string; messageId: string; emoji: ReactionEmoji; userId: string; added: boolean }
+    | { op: "unreact"; channelId: string; messageId: string; emoji: ReactionEmoji | null }
+    | { op: "delete"; channelId: string; messageIds: string[] };
+
+/** One saved message in MongoDB: `_id` is `<channel>:<message>`, gone 3 days after it was sent. */
+export interface CopyDoc { _id: string; guildId: string; channelId: string; expiresAt: Date; msg: SavedMessage }
+
+/** Who lost messages in a purge, worked out by the worker from the copies (`audit:pa:<pageId>` in Redis). */
+export interface PageAuthors { authors: DeletedAuthor[]; missing: number; count: number }

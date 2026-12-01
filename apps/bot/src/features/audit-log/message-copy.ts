@@ -1,36 +1,11 @@
-import { randomBytes } from "node:crypto";
-import type { Redis } from "ioredis";
-import {
-    DELETED_FORMAT, type AttachmentSnapshot, type ComponentSnapshot, type DeletedAuthor, type DeletedMessagesDoc, type EmbedSummary,
-    type ReactionEmoji, type SavedMessage, type TranscriptMessageView, type TranscriptUser,
-} from "@typings/deleted-messages";
+import type { AttachmentSnapshot, ComponentSnapshot, EmbedSummary, SavedMessage, TranscriptUser } from "@typings/deleted-messages";
+import { COPY_TEXT_MAX, REACTORS_MAX } from "@constants";
 
 /**
- * Message copies for the bulk delete log. Every message a person sends in a server with Logging on is kept in Redis
- * for 3 days from when it was sent (`msg:c:<channel>:<message>`), so a purge can show what it removed even when
- * discord.js no longer had the message. On a bulk delete the copies become one page (robtic.org/discord/deleted/<id>),
- * in the ticket transcript viewer's format. The mapper is the Tickets bot's transcript mapper, trimmed.
+ * A discord.js message as a copy for the bulk delete log (the Tickets bot's transcript mapper, trimmed). The copies go
+ * to MongoDB through the `msg:copies` stream; the pure parts (limits, edits, reactions, the page) are in
+ * libs/constants/src/deleted-messages.ts, shared with the worker.
  */
-
-export const COPY_TTL_S = 3 * 24 * 60 * 60;
-export const COPY_TEXT_MAX = 4000;
-/** Limits, so no copy and no page can grow without end (a page must stay far under Mongo's 16 MB). */
-export const REACTORS_MAX = 100;
-export const EDITS_MAX = 10;
-export const PAGE_MAX_BYTES = 2_000_000;
-/** How long a bulk delete waits for Redis: well inside the audit log's 3 s correlation window. */
-export const BULK_REDIS_TIMEOUT_MS = 750;
-
-export const copyKey = (channelId: string, messageId: string) => `msg:c:${channelId}:${messageId}`;
-
-/** Seconds left of the 3 days since the message was sent; 0 when they are over. */
-export function ttlFor(createdAtMs: number, now = Date.now()): number {
-    return Math.max(0, COPY_TTL_S - Math.floor((now - createdAtMs) / 1000));
-}
-
-const ALPHABET = "abcdefghijkmnopqrstuvwxyz23456789";
-/** `dl_` + 32 characters without look-alikes (about 160 bits), like transcript ids. */
-export const newPageId = () => `dl_${[...randomBytes(32)].map((b) => ALPHABET[b % ALPHABET.length]).join("")}`;
 
 /* ---------------------------------------------------------------- mapper */
 
@@ -149,7 +124,11 @@ function components(raw: readonly unknown[] | null | undefined): ComponentSnapsh
 /** A discord.js message as a copy. A partial message gives null text and lists what is missing. */
 export function toSavedMessage(m: CopyMessageLike): SavedMessage {
     const incomplete: string[] = [];
-    if (m.partial || m.content === null) incomplete.push("content");
+    // Empty text with nothing else to show: Discord withheld it (no Message Content access), so the page says "not
+    // available" instead of an empty bubble.
+    const nothingElse = !m.embeds?.length && !(m.attachments && [...m.attachments.values()].length) && !(m.stickers && [...m.stickers.values()].length) && !m.components?.length;
+    const withheld = !m.partial && m.content === "" && nothingElse;
+    if (m.partial || m.content === null || withheld) incomplete.push("content");
     if (!m.author) incomplete.push("author");
     const voice = ((m.flags?.bitfield ?? 0) & (1 << 13)) !== 0;
     const attachments: AttachmentSnapshot[] = m.attachments
@@ -178,7 +157,7 @@ export function toSavedMessage(m: CopyMessageLike): SavedMessage {
         messageId: m.id,
         authorId: m.author?.id ?? null,
         author,
-        content: m.partial ? null : cut(m.content, COPY_TEXT_MAX),
+        content: m.partial || withheld ? null : cut(m.content, COPY_TEXT_MAX),
         createdAt: iso(m.createdTimestamp),
         editedAt: iso(m.editedTimestamp),
         deleted: false,
@@ -198,145 +177,4 @@ export function toSavedMessage(m: CopyMessageLike): SavedMessage {
         incompleteFields: incomplete,
         editHistory: [],
     };
-}
-
-/* ---------------------------------------------------------------- store */
-
-/** Saves a copy for what is left of its 3 days; nothing when they are over. */
-export async function saveCopy(redis: Pick<Redis, "set">, s: SavedMessage, channelId: string, now = Date.now()): Promise<void> {
-    const ttl = ttlFor(s.createdAt ? Date.parse(s.createdAt) : now, now);
-    if (ttl <= 0) return;
-    await redis.set(copyKey(channelId, s.messageId), JSON.stringify(s), "EX", ttl);
-}
-
-const parse = (raw: string | null): SavedMessage | null => {
-    if (!raw) return null;
-    try { return JSON.parse(raw) as SavedMessage; } catch { return null; }
-};
-
-/** Changes a copy in place, keeping its expiry. A message without a copy is left alone. */
-export async function updateCopy(redis: Pick<Redis, "get" | "set">, channelId: string, messageId: string, fn: (s: SavedMessage) => SavedMessage): Promise<void> {
-    const key = copyKey(channelId, messageId);
-    const s = parse(await redis.get(key));
-    if (!s) return;
-    await redis.set(key, JSON.stringify(fn(s)), "KEEPTTL");
-}
-
-export async function readCopies(redis: Pick<Redis, "mget">, channelId: string, ids: string[]): Promise<Map<string, SavedMessage>> {
-    const out = new Map<string, SavedMessage>();
-    if (!ids.length) return out;
-    const raws = await redis.mget(ids.map((id) => copyKey(channelId, id)));
-    raws.forEach((raw, i) => {
-        const s = parse(raw);
-        if (s) out.set(ids[i]!, s);
-    });
-    return out;
-}
-
-const sameEmoji = (a: ReactionEmoji, b: ReactionEmoji) => (a.id ? a.id === b.id : !b.id && a.name === b.name);
-
-/** One reaction added or removed; an emoji nobody uses any more is dropped. */
-export function applyReaction(s: SavedMessage, emoji: ReactionEmoji, userId: string, added: boolean): SavedMessage {
-    const list = (s.reactions ?? []).map((r) => ({ emoji: r.emoji, userIds: [...r.userIds] }));
-    let r = list.find((x) => sameEmoji(x.emoji, emoji));
-    if (added) {
-        if (!r) list.push((r = { emoji, userIds: [] }));
-        if (!r.userIds.includes(userId) && r.userIds.length < REACTORS_MAX) r.userIds.push(userId);
-    } else if (r) {
-        r.userIds = r.userIds.filter((id) => id !== userId);
-    }
-    return { ...s, reactions: list.filter((x) => x.userIds.length > 0) };
-}
-
-/**
- * An edit: new text goes into the history (only the last EDITS_MAX kept); the same text (an embed loading, a file
- * finishing) only refreshes embeds, files and components.
- */
-export function applyEdit(s: SavedMessage, now: SavedMessage): SavedMessage {
-    if (now.content === s.content) return { ...s, embeds: now.embeds, attachments: now.attachments, components: now.components };
-    return {
-        ...now,
-        author: now.author ?? s.author,
-        reactions: s.reactions,
-        revision: s.revision + 1,
-        editHistory: [...s.editHistory, { at: now.editedAt, before: s.content, after: now.content }].slice(-EDITS_MAX),
-    };
-}
-
-/* ---------------------------------------------------------------- the page */
-
-export interface DeletedPageInput {
-    id: string;
-    guild: DeletedMessagesDoc["guild"];
-    channel: DeletedMessagesDoc["channel"];
-    deletedIds: string[];
-    /** Copies from Redis; they win over the cache (they follow edits and reactions). */
-    copies: Map<string, SavedMessage>;
-    /** discord.js's cached messages, as copies. */
-    cached: Map<string, SavedMessage>;
-    now?: number;
-}
-
-/** The page for one bulk delete, and who lost messages (most first). */
-export function buildDeletedPage(input: DeletedPageInput): { page: DeletedMessagesDoc; authors: DeletedAuthor[] } {
-    const found: SavedMessage[] = [];
-    const missingIds: string[] = [];
-    for (const id of input.deletedIds) {
-        const s = input.copies.get(id) ?? input.cached.get(id);
-        if (s) found.push(s);
-        else missingIds.push(id);
-    }
-    found.sort((a, b) => (Date.parse(a.createdAt ?? "") || 0) - (Date.parse(b.createdAt ?? "") || 0));
-
-    const users: Record<string, TranscriptUser> = {};
-    const counts = new Map<string, DeletedAuthor>();
-    const messages: TranscriptMessageView[] = found.map(({ author, ...view }) => {
-        if (author) {
-            users[author.id] = author;
-            const a = counts.get(author.id) ?? { id: author.id, name: author.displayName ?? author.username ?? author.id, count: 0 };
-            a.count++;
-            counts.set(author.id, a);
-        }
-        return view;
-    });
-
-    return {
-        page: fitPage({
-            format: DELETED_FORMAT,
-            id: input.id,
-            generatedAt: new Date(input.now ?? Date.now()).toISOString(),
-            guild: input.guild,
-            channel: input.channel,
-            count: input.deletedIds.length,
-            missing: missingIds.length,
-            missingIds: missingIds.slice(0, 100),
-            users,
-            messages,
-        }),
-        authors: [...counts.values()].sort((a, b) => b.count - a.count),
-    };
-}
-
-const sizeOf = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
-
-/**
- * Keeps a page under PAGE_MAX_BYTES, cutting the least useful first: edit histories, then who reacted (the emoji
- * stay), then long text, embeds and components. Every message stays; the page says it was trimmed.
- */
-export function fitPage(page: DeletedMessagesDoc, max = PAGE_MAX_BYTES): DeletedMessagesDoc {
-    if (sizeOf(page) <= max) return page;
-    const steps: ((m: TranscriptMessageView) => TranscriptMessageView)[] = [
-        (m) => ({ ...m, editHistory: [] }),
-        (m) => ({ ...m, reactions: (m.reactions ?? []).map((r) => ({ emoji: r.emoji, userIds: r.userIds.slice(0, 1) })) }),
-        (m) => ({ ...m, content: m.content ? m.content.slice(0, 1000) : m.content, embeds: m.embeds.map((e) => ({ ...e, description: e.description ? e.description.slice(0, 300) : e.description, fields: [] })) }),
-        (m) => ({ ...m, content: m.content ? m.content.slice(0, 200) : m.content, embeds: [], components: [] }),
-    ];
-    let out = { ...page, truncated: true };
-    for (const step of steps) {
-        out = { ...out, messages: out.messages.map(step) };
-        if (sizeOf(out) <= max) return out;
-    }
-    // Still too big (thousands of ids?): keep the newest messages that fit.
-    while (out.messages.length && sizeOf(out) > max) out = { ...out, messages: out.messages.slice(1) };
-    return out;
 }

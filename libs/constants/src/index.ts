@@ -36,3 +36,4 @@ export * from "./xp";
 
 export * from "./level-card";
 export * from "./audit-catalog";
+export * from "./deleted-messages";

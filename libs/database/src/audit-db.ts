@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import type { AuditEvent } from "@typings/audit-event";
+import type { CopyDoc } from "@typings/deleted-messages";
 
 /**
  * The audit log's own database, `robtic_audit` (its own login, separate from the bot's main database). One collection,
@@ -28,6 +29,17 @@ export async function auditPagesCollection(): Promise<mongoose.mongo.Collection<
     await col.createIndexes([{ key: { expiresAt: 1 }, name: "expiry", expireAfterSeconds: 0 }, { key: { guildId: 1 }, name: "guild" }])
         .catch((err: Error) => console.error(`[audit-db] deleted_pages indexes not created: ${err.message}`));
     return col as unknown as mongoose.mongo.Collection<{ _id: string; guildId: string; expiresAt: Date }>;
+}
+
+/** The bulk delete log's message copies, by `<channel>:<message>`; each expires 3 days after it was sent. */
+export const AUDIT_COPIES_COLLECTION = "message_copies";
+
+export async function messageCopiesCollection(): Promise<mongoose.mongo.Collection<CopyDoc>> {
+    if (!connection) throw new Error("Audit database not connected");
+    const col = connection.collection<CopyDoc>(AUDIT_COPIES_COLLECTION);
+    await col.createIndexes([{ key: { expiresAt: 1 }, name: "expiry", expireAfterSeconds: 0 }])
+        .catch((err: Error) => console.error(`[audit-db] message_copies index not created: ${err.message}`));
+    return col as unknown as mongoose.mongo.Collection<CopyDoc>;
 }
 
 /** Connects once (its own pool) and makes sure the indexes exist. */

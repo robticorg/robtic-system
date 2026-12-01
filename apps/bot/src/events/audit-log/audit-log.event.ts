@@ -6,9 +6,9 @@ import { channelCreatePart, channelDeletePart, channelUpdatePart, pinsUpdatePart
 import { roleCreatePart, roleDeletePart, roleUpdatePart, type RoleLike } from "@bot/features/audit-log/map/roles";
 import { memberJoinPart, memberLeavePart, memberUpdateParts, usernameParts, type MemberLike } from "@bot/features/audit-log/map/members";
 import { bulkDeletePart, messageDeletePart, messageUpdatePart, type MessageLike } from "@bot/features/audit-log/map/messages";
-import { BULK_REDIS_TIMEOUT_MS, buildDeletedPage, copyKey, newPageId, readCopies, toSavedMessage, type CopyMessageLike } from "@bot/features/audit-log/message-copy";
+import { toSavedMessage, type CopyMessageLike } from "@bot/features/audit-log/message-copy";
+import { buildDeletedPage, newPageId } from "@constants";
 import { isFeatureEnabled } from "@core/features";
-import { getRedis, isRedisConfigured } from "@queue";
 import type { SavedMessage } from "@typings/deleted-messages";
 import { stagePart, stageUpdatePart, voiceParts, type StageLike, type VoiceLike } from "@bot/features/audit-log/map/voice";
 import {
@@ -32,30 +32,29 @@ function within<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
     return Promise.race([p.catch(() => fallback), late]).finally(() => clearTimeout(timer));
 }
 
+/** How long a bulk delete waits for the Logging switch (cached, normally instant): well inside the 3 s correlation window. */
+const LOGGING_WAIT_MS = 750;
+
 /**
- * A bulk delete: the deleted messages from the Redis copies (3 days) or, failing that, discord.js's cache, as one page.
- * Only for servers with Logging on (others get the count alone). Redis gets BULK_REDIS_TIMEOUT_MS, well inside the
- * correlation window, so a slow Redis never splits the event from its audit entry. Never throws: at worst the event
- * is logged with its count and no page.
+ * A bulk delete: a page from discord.js's cache plus every deleted id. The worker fills the page from the message copies
+ * in MongoDB before saving it, so the bot reads nothing here and the event is never late. Servers with Logging off get
+ * the count alone. Never throws: at worst the event is logged with its count and no page.
  */
 async function bulkDeleteEvent(messages: { id: string }[], channel: { id: string; guildId: string; name?: string | null; guild?: { name: string; iconURL(): string | null } }): Promise<void> {
     const ids = messages.map((m) => m.id);
     try {
-        const [logging, copies] = await Promise.all([
-            within(isFeatureEnabled(channel.guildId, "logging"), BULK_REDIS_TIMEOUT_MS, true),
-            isRedisConfigured() ? within(readCopies(getRedis(), channel.id, ids), BULK_REDIS_TIMEOUT_MS, new Map<string, SavedMessage>()) : Promise.resolve(new Map<string, SavedMessage>()),
-        ]);
-        if (!logging) {
+        if (!(await within(isFeatureEnabled(channel.guildId, "logging"), LOGGING_WAIT_MS, true))) {
             collectGateway(() => bulkDeletePart(channel.guildId, channel.id, null, [], ids.length));
             return;
         }
         const cached = new Map<string, SavedMessage>();
+        const botIds = new Set<string>();
         for (const m of messages) {
             const like = as<CopyMessageLike>(m);
-            if (!like.partial && !like.author?.bot) cached.set(m.id, toSavedMessage(like));
+            if (like.author?.bot) botIds.add(m.id);
+            else if (!like.partial) cached.set(m.id, toSavedMessage(like));
         }
-        // Bots' own messages are left out of the page (as from the message log), and out of its count.
-        const botIds = new Set(messages.filter((m) => as<CopyMessageLike>(m).author?.bot).map((m) => m.id));
+        // Bots' own messages are left out of the page, as from the message log.
         const wanted = ids.filter((id) => !botIds.has(id));
         collectGateway(() => {
             const { page, authors } = buildDeletedPage({
@@ -63,12 +62,11 @@ async function bulkDeleteEvent(messages: { id: string }[], channel: { id: string
                 guild: { id: channel.guildId, name: channel.guild?.name ?? null, iconUrl: channel.guild?.iconURL() ?? null },
                 channel: { id: channel.id, name: channel.name ?? null },
                 deletedIds: wanted,
-                copies,
+                copies: new Map(),
                 cached,
             });
-            return bulkDeletePart(channel.guildId, channel.id, page, authors, ids.length);
+            return bulkDeletePart(channel.guildId, channel.id, { ...page, ids: wanted }, authors, ids.length);
         });
-        if (isRedisConfigured() && ids.length) void getRedis().del(ids.map((id) => copyKey(channel.id, id))).catch(() => {});
     } catch {
         collectGateway(() => bulkDeletePart(channel.guildId, channel.id, null, [], ids.length));
     }
