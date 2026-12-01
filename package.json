@@ -32,6 +32,7 @@
     "test:prefix": "bun --preload ./libs/shared/src/preload.ts scripts/prefix-check.ts",
     "test:moderation": "bun --preload ./libs/shared/src/preload.ts scripts/moderation-guard-check.ts",
     "test:warnings": "bun --preload ./libs/shared/src/preload.ts scripts/warnings-check.ts",
+    "test:tempvoice": "bun --preload ./libs/shared/src/preload.ts scripts/temp-voice-check.ts",
     "test:style": "bun --preload ./libs/shared/src/preload.ts scripts/house-style-check.ts",
     "test:help": "bun --preload ./libs/shared/src/preload.ts scripts/help-check.ts",
     "test:audit": "bun --preload ./libs/shared/src/preload.ts scripts/audit-check.ts",

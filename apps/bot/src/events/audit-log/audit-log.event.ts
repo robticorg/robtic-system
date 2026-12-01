@@ -13,6 +13,7 @@ import {
     type AutoModExecutionLike, type AutoModRuleLike, type InviteLike, type ScheduledLike,
 } from "@bot/features/audit-log/map/server";
 import { part, target } from "@bot/features/audit-log/map/common";
+import { isTempRoomEvent } from "@bot/features/tempvoice/functions/rooms";
 
 /**
  * Every server event the audit log records (see `libs/constants/src/audit-catalog.ts`). Each listener only maps the
@@ -21,12 +22,13 @@ import { part, target } from "@bot/features/audit-log/map/common";
 const as = <T>(x: unknown) => x as T;
 
 export default [
-    { name: Events.GuildAuditLogEntryCreate, execute: (entry, guild) => collectAudit(() => fromAuditEntry(entry, guild)) } satisfies EventConfig<Events.GuildAuditLogEntryCreate>,
+    // Temp voice rooms are left out (the bot's own channels, made and deleted all day): its reasons start "Temp voice:".
+    { name: Events.GuildAuditLogEntryCreate, execute: (entry, guild) => collectAudit(() => (entry.reason?.startsWith("Temp voice:") ? [] : fromAuditEntry(entry, guild))) } satisfies EventConfig<Events.GuildAuditLogEntryCreate>,
 
     // Channels and threads
-    { name: Events.ChannelCreate, execute: (c) => collectGateway(() => channelCreatePart(as<ChannelLike>(c))) } satisfies EventConfig<Events.ChannelCreate>,
-    { name: Events.ChannelDelete, execute: (c) => { if (!c.isDMBased()) collectGateway(() => channelDeletePart(as<ChannelLike>(c))); } } satisfies EventConfig<Events.ChannelDelete>,
-    { name: Events.ChannelUpdate, execute: (a, b) => { if (!b.isDMBased()) collectGateway(() => channelUpdatePart(as<ChannelLike>(a), as<ChannelLike>(b))); } } satisfies EventConfig<Events.ChannelUpdate>,
+    { name: Events.ChannelCreate, execute: (c) => { if (!isTempRoomEvent(c)) collectGateway(() => channelCreatePart(as<ChannelLike>(c))); } } satisfies EventConfig<Events.ChannelCreate>,
+    { name: Events.ChannelDelete, execute: (c) => { if (!c.isDMBased() && !isTempRoomEvent(c)) collectGateway(() => channelDeletePart(as<ChannelLike>(c))); } } satisfies EventConfig<Events.ChannelDelete>,
+    { name: Events.ChannelUpdate, execute: (a, b) => { if (!b.isDMBased() && !isTempRoomEvent(b)) collectGateway(() => channelUpdatePart(as<ChannelLike>(a), as<ChannelLike>(b))); } } satisfies EventConfig<Events.ChannelUpdate>,
     { name: Events.ChannelPinsUpdate, execute: (c) => { if (!c.isDMBased()) collectGateway(() => pinsUpdatePart(as<ChannelLike>(c))); } } satisfies EventConfig<Events.ChannelPinsUpdate>,
     { name: Events.ThreadCreate, execute: (t, created) => { if (created) collectGateway(() => threadCreatePart(as<ChannelLike>(t))); } } satisfies EventConfig<Events.ThreadCreate>,
     { name: Events.ThreadUpdate, execute: (a, b) => collectGateway(() => threadUpdatePart(as<ChannelLike>(a), as<ChannelLike>(b))) } satisfies EventConfig<Events.ThreadUpdate>,

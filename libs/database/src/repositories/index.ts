@@ -30,6 +30,7 @@ export * from "./VoiceSettingsRepository";
 export * from "./UserRepository";
 export * from "./StaffTierRepository";
 export * from "./PunishConfigRepository";
+export * from "./TempVoiceRepository";
 export * from "./CommandAccessRepository";
 export * from "./GuildFeatureRepository";
 export * from "./FeatureCatalogRepository";
