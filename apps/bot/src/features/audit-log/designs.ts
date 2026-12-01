@@ -8,7 +8,7 @@ import { summarize, channelTypeName, type Names } from "./summary";
 /** One colour per category, so a shared log channel still reads at a glance. */
 export const AUDIT_COLORS: Record<AuditCategory, string> = {
     channels: "#5865F2", threads: "#4F7CFF", roles: "#EB459E", members: "#57F287", moderation: "#ED4245", messages: "#FEE75C",
-    voice: "#3BA55C", invites: "#00A8FC", server: "#99AAB5", expressions: "#F47FFF", events: "#FAA61A", automod: "#ED7B42", other: "#80848E", robtic: "#9B59B6",
+    voice: "#3BA55C", invites: "#00A8FC", server: "#99AAB5", expressions: "#F47FFF", events: "#FAA61A", automod: "#ED7B42", tempvoice: "#8B5CF6", other: "#80848E", robtic: "#9B59B6",
 };
 
 /** Placeholders every design can use (the dashboard lists the same ones). */

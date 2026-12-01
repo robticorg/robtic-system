@@ -4,7 +4,7 @@
  */
 export type AuditCategory =
     | "channels" | "threads" | "roles" | "members" | "moderation" | "messages" | "voice"
-    | "invites" | "server" | "expressions" | "events" | "automod" | "other" | "robtic";
+    | "invites" | "server" | "expressions" | "events" | "automod" | "tempvoice" | "other" | "robtic";
 
 export interface AuditActor { id: string; name: string; isBot: boolean }
 export interface AuditTarget { type: string; id: string; name: string }

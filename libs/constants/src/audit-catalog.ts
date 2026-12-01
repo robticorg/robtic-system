@@ -9,7 +9,7 @@ import type { AuditCategory, AuditTarget } from "@typings/audit-event";
  */
 export const AUDIT_CATEGORIES = [
     "channels", "threads", "roles", "members", "moderation", "messages", "voice",
-    "invites", "server", "expressions", "events", "automod", "other", "robtic",
+    "invites", "server", "expressions", "events", "automod", "tempvoice", "other", "robtic",
 ] as const satisfies readonly AuditCategory[];
 
 export type AuditSource = "A" | "G" | "AG";
@@ -126,6 +126,17 @@ const ROWS: Record<Exclude<AuditCategory, "robtic">, Row[]> = {
         ["automod_flag", "A", "Message flagged", "تنبيه على رسالة"],
         ["automod_timeout", "A", "Timed out by AutoMod", "تايم أوت من الأوتومود"],
         ["automod_quarantine", "A", "Quarantined by AutoMod", "عزل من الأوتومود"],
+    ],
+    // Robtic Voice's temp rooms (the bot's own events: features/tempvoice/functions/log.ts).
+    tempvoice: [
+        ["tempvoice_open", "G", "Room opened", "فتح غرفة"],
+        ["tempvoice_close", "G", "Room closed", "إغلاق غرفة"],
+        ["tempvoice_rename", "G", "Room renamed", "تغيير اسم غرفة"],
+        ["tempvoice_privacy", "G", "Room locked or hidden", "قفل أو إخفاء غرفة"],
+        ["tempvoice_claim", "G", "Room claimed", "أخذ غرفة"],
+        ["tempvoice_transfer", "G", "Room given away", "نقل ملكية غرفة"],
+        ["tempvoice_block", "G", "Blocked from a room", "حظر من غرفة"],
+        ["tempvoice_kick", "G", "Kicked from a room", "طرد من غرفة"],
     ],
     other: [
         ["member_screening_pass", "G", "Passed screening", "اجتياز التحقق"],
