@@ -185,9 +185,10 @@ check("the text view names the command", clearText.includes("**Command:**"), cle
 check("the text view lists shortcuts", clearText.includes("`c`"));
 check("the text view lists concrete usage", clearText.includes("- `c 10 #channel`"));
 
-const chat = commands.get("chat")!;
-check("a moderation command is gated", Boolean(chat.requiredPermission));
-check("a member does not see it in help", !memberContext.canRun(chat));
+// /clear: a moderation command (the old /chat was split into /clear, /lock, /slowmode…).
+const clearCmd = commands.get("clear")!;
+check("a moderation command is gated", Boolean(clearCmd.requiredPermission));
+check("a member does not see it in help", !memberContext.canRun(clearCmd));
 check("a member sees general commands", memberContext.canRun(commands.get("help")!));
 
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) failed.`);
