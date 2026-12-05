@@ -63,13 +63,13 @@ export const profileMenuHandler: ComponentHandler<StringSelectMenuInteraction> =
 
             const since = (at: Date | undefined) => (at ? `<t:${Math.floor(at.getTime() / 1000)}:R>` : "never");
             const decayStatus = record.decay.enabled
-                ? `Active — 💬 last message ${since(record.decay.messageActiveAt ?? record.decay.lastActiveAt)} · 🎙️ last voice ${since(record.decay.voiceActiveAt ?? record.decay.lastActiveAt)}`
+                ? `Active — <:message:1578748878294089808> last message ${since(record.decay.messageActiveAt ?? record.decay.lastActiveAt)} · 🎙️ last voice ${since(record.decay.voiceActiveAt ?? record.decay.lastActiveAt)}`
                 : "Disabled";
 
             const embed = new EmbedBuilder()
                 .setTitle(L(`${emoji.status} Activity ${putUser}`, `${emoji.status} النشاط ${putUser}`))
                 .addFields(
-                    { name: L("💬 Message level", "💬 مستوى الرسائل"), value: `**${message.level}** · ${record.messageXP ?? 0} XP\n${bar(message)}`, inline: true },
+                    { name: L("<:message:1578748878294089808> Message level", "<:message:1578748878294089808> مستوى الرسائل"), value: `**${message.level}** · ${record.messageXP ?? 0} XP\n${bar(message)}`, inline: true },
                     { name: L("🎙️ Voice level", "🎙️ مستوى الصوت"), value: `**${voice.level}** · ${record.voiceXP ?? 0} XP\n${bar(voice)}`, inline: true },
                     { name: L("Total XP", "مجموع الخبرة"), value: L(`${record.totalXP} · Rank #${rank}`, `${record.totalXP} · الترتيب #${rank}`), inline: true },
                     { name: "Messages", value: `${record.messageCount}`, inline: true },
@@ -194,7 +194,7 @@ export const profileMenuHandler: ComponentHandler<StringSelectMenuInteraction> =
 
             const lines = all.slice(0, 20).map((p, i) => {
                 const status = p.appealed ? L("~~Appealed~~", "~~مستأنف~~") : p.active ? L("🔴 Active", "🔴 فعال") : L("⚪ Ended", "⚪ منتهي");
-                const typeIcon = p.type === "warn" ? "⚠️" : p.type === "mute" ? "🔇" : "🔨";
+                const typeIcon = p.type === "warn" ? "<:warning:1578749104303902810>" : p.type === "mute" ? "🔇" : "<:block:1578748683791503390>";
                 return `**${i + 1}.** ${typeIcon} \`${p.caseId}\` [${p.type.toUpperCase()}] — ${status}\n> ${p.reason} — <t:${Math.floor(p.createdAt.getTime() / 1000)}:R>`;
             });
 

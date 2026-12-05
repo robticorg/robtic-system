@@ -26,7 +26,7 @@ const EMBED_CHAR_BUDGET = 5200;
 const DESCRIPTION_LIMIT = 4096;
 const COMMANDS_PER_PAGE = 12;
 
-const emojiFor = (category: string): string => HELP_CATEGORY_EMOJI[category] ?? "📁";
+const emojiFor = (category: string): string => HELP_CATEGORY_EMOJI[category] ?? "<:folder:1578748734697771121>";
 
 /** The bot's own Discord username, which is what a reader recognises — the internal BotName is just "main". */
 function displayName(client: BotClient): string {

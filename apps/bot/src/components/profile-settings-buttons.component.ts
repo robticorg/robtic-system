@@ -39,7 +39,7 @@ export async function buildSettingsEmbed(user: User, lang: Lang): Promise<EmbedB
     const displayName = await UserRepository.getDisplayName(user.id);
     const privateProfile = await UserRepository.getPrivateProfile(user.id);
     return new EmbedBuilder()
-        .setTitle(`⚙️ ${t("settings.title", lang, { user: user.username })}`)
+        .setTitle(`<:setting:1578749030282821693> ${t("settings.title", lang, { user: user.username })}`)
         .addFields(
             { name: t("settings.display_name_field", lang), value: displayName ?? t("settings.display_name_unset", lang), inline: true },
             { name: t("settings.private_profile_field", lang), value: privateProfile ? t("settings.private_profile_on", lang) : t("settings.private_profile_off", lang), inline: true },

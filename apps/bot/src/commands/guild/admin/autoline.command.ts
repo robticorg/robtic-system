@@ -72,13 +72,13 @@ export default {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
         if (!interaction.guildId) {
-            await interaction.editReply({ content: L("❌ This command can only be used in a server.", "❌ هذا الأمر يعمل داخل السيرفر فقط.") });
+            await interaction.editReply({ content: L("<:close:1578748691442049164> This command can only be used in a server.", "<:close:1578748691442049164> هذا الأمر يعمل داخل السيرفر فقط.") });
             return;
         }
 
         const member = interaction.member as GuildMember | null;
         if (interaction.user.id !== SUPER_ADMIN_ID && !member?.permissions.has(PermissionFlagsBits.Administrator)) {
-            await interaction.editReply({ content: L("❌ Only Administrators can manage auto-line channels.", "❌ إدارة رومات الخط التلقائي للأدمن فقط.") });
+            await interaction.editReply({ content: L("<:close:1578748691442049164> Only Administrators can manage auto-line channels.", "<:close:1578748691442049164> إدارة رومات الخط التلقائي للأدمن فقط.") });
             return;
         }
 
@@ -88,7 +88,7 @@ export default {
 
             await interaction.editReply({
                 embeds: [new EmbedBuilder()
-                    .setTitle(L("✅ Auto-line channel added", "✅ تمت إضافة روم خط تلقائي"))
+                    .setTitle(L("<:success:1578749069147504650> Auto-line channel added", "<:success:1578749069147504650> تمت إضافة روم خط تلقائي"))
                     .setColor(COLORS.success)
                     .setDescription(L(`Every message sent in <#${channel.id}> will now get the line image after it.`, `كل رسالة في <#${channel.id}> بيجي بعدها الخط.`))
                     .setTimestamp()],
@@ -102,7 +102,7 @@ export default {
 
         await interaction.editReply({
             embeds: [new EmbedBuilder()
-                .setTitle(before.includes(channelId) ? L("✅ Auto-line channel removed", "✅ تم حذف روم الخط التلقائي") : L("Not an auto-line channel", "ليس روم خط تلقائي"))
+                .setTitle(before.includes(channelId) ? L("<:success:1578749069147504650> Auto-line channel removed", "<:success:1578749069147504650> تم حذف روم الخط التلقائي") : L("Not an auto-line channel", "ليس روم خط تلقائي"))
                 .setColor(before.includes(channelId) ? COLORS.success : COLORS.warning)
                 .setDescription(before.includes(channelId)
                     ? L(`<#${channelId}> will no longer get the line image.`, `<#${channelId}> ما عاد يجيه الخط.`)

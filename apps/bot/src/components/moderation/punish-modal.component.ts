@@ -80,7 +80,7 @@ export const punishModalHandler: ComponentHandler<ModalSubmitInteraction> = {
                 embeds: [new EmbedBuilder()
                     .setDescription(sent
                         ? L("⏳ Your request was sent to a senior moderator for approval.", "⏳ تم إرسال طلبك لمشرف أعلى للموافقة.")
-                        : L("❌ This server has no punishment-cases channel, so the request couldn't be sent. Ask an admin to set one on the dashboard (Logs).", "❌ ما في روم لحالات العقوبات في السيرفر، فما قدرت أرسل الطلب. اطلب من الإدارة تضبطه من لوحة التحكم (اللوقات)."))
+                        : L("<:close:1578748691442049164> This server has no punishment-cases channel, so the request couldn't be sent. Ask an admin to set one on the dashboard (Logs).", "<:close:1578748691442049164> ما في روم لحالات العقوبات في السيرفر، فما قدرت أرسل الطلب. اطلب من الإدارة تضبطه من لوحة التحكم (اللوقات)."))
                     .setColor(sent ? COLORS.info : COLORS.error)],
                 flags: MessageFlags.Ephemeral,
             });

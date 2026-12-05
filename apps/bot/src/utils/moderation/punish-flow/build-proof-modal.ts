@@ -7,7 +7,7 @@ import { proofModalCustomId } from "./proof-custom-id";
 export function buildProofModal(requestId: string, type: PunishType): ModalBuilder {
     return new ModalBuilder()
         .setCustomId(proofModalCustomId(requestId))
-        .setTitle(PUNISH_PROOF_MESSAGES.modalTitle(PUNISH_TITLES[type]).slice(0, 45))
+        .setTitle(PUNISH_PROOF_MESSAGES.modalTitle(PUNISH_TITLES[type].replace(/<a?:\w+:\d+>\s*/g, "")).slice(0, 45)) // a form title can't show a custom emoji
         .addLabelComponents(
             new LabelBuilder()
                 .setLabel(PUNISH_PROOF_MESSAGES.noteLabel)

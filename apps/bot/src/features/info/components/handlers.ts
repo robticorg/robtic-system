@@ -21,7 +21,7 @@ import { syncInfoPanel } from "../utils/info-post";
 
 import { L } from "@utils";
 const EPHEMERAL = { flags: MessageFlags.Ephemeral } as const;
-const NOT_ADMIN = () => L("❌ Only server admins can manage info panels.", "❌ إدارة لوحات المعلومات للأدمن فقط.");
+const NOT_ADMIN = () => L("<:close:1578748691442049164> Only server admins can manage info panels.", "<:close:1578748691442049164> إدارة لوحات المعلومات للأدمن فقط.");
 const GONE = () => L("This info panel no longer exists.", "هذي اللوحة ما عادت موجودة.");
 
 async function guard(interaction: ModalSubmitInteraction): Promise<boolean> {
@@ -54,9 +54,9 @@ export const infoCreateModalHandler: ComponentHandler<ModalSubmitInteraction> = 
         const sync = await syncInfoPanel(interaction.guild!, panel);
         if (!sync.ok) {
             await InfoPanelRepository.delete(panel.guildId, String(panel._id));
-            return void await interaction.editReply({ content: `❌ ${sync.problem}` });
+            return void await interaction.editReply({ content: `<:close:1578748691442049164> ${sync.problem}` });
         }
-        await interaction.editReply({ content: L(`✅ Info panel sent to <#${channelId}>. Add its ${type === "menu" ? "menu choices" : "buttons"} with \`/option add\`.`, `✅ انرسلت اللوحة إلى <#${channelId}>. أضف ${type === "menu" ? "خيارات القائمة" : "الأزرار"} بـ \`/option add\`.`) });
+        await interaction.editReply({ content: L(`<:success:1578749069147504650> Info panel sent to <#${channelId}>. Add its ${type === "menu" ? "menu choices" : "buttons"} with \`/option add\`.`, `<:success:1578749069147504650> انرسلت اللوحة إلى <#${channelId}>. أضف ${type === "menu" ? "خيارات القائمة" : "الأزرار"} بـ \`/option add\`.`) });
     },
 };
 
@@ -87,8 +87,8 @@ export const infoUpdateModalHandler: ComponentHandler<ModalSubmitInteraction> = 
         const sync = await syncInfoPanel(interaction.guild!, panel, before.channelId);
         await interaction.editReply({
             content: sync.ok
-                ? L(`✅ Info panel updated${sync.how === "posted" ? ` and posted in <#${channelId}>` : ""}.`, `✅ تم تحديث اللوحة${sync.how === "posted" ? ` ونشرها في <#${channelId}>` : ""}.`)
-                : L(`⚠️ Saved, but the panel message wasn't updated: ${sync.problem}`, `⚠️ انحفظت، بس رسالة اللوحة ما تحدثت: ${sync.problem}`),
+                ? L(`<:success:1578749069147504650> Info panel updated${sync.how === "posted" ? ` and posted in <#${channelId}>` : ""}.`, `<:success:1578749069147504650> تم تحديث اللوحة${sync.how === "posted" ? ` ونشرها في <#${channelId}>` : ""}.`)
+                : L(`<:warning:1578749104303902810> Saved, but the panel message wasn't updated: ${sync.problem}`, `<:warning:1578749104303902810> انحفظت، بس رسالة اللوحة ما تحدثت: ${sync.problem}`),
         });
     },
 };
@@ -118,9 +118,9 @@ export const infoOptionModalHandler: ComponentHandler<ModalSubmitInteraction> = 
         if (!sync.ok) {
             const reverted = await InfoPanelRepository.removeOption(guildId, panelId, form.option.optionId);
             if (reverted) await syncInfoPanel(interaction.guild!, reverted);
-            return void await interaction.editReply({ content: L(`❌ The option wasn't added. ${sync.problem}`, `❌ ما انضاف الخيار. ${sync.problem}`) });
+            return void await interaction.editReply({ content: L(`<:close:1578748691442049164> The option wasn't added. ${sync.problem}`, `<:close:1578748691442049164> ما انضاف الخيار. ${sync.problem}`) });
         }
-        await interaction.editReply({ content: L(`✅ Added **${form.option.label}** to the panel.`, `✅ تمت إضافة **${form.option.label}** للوحة.`), allowedMentions: { parse: [] } });
+        await interaction.editReply({ content: L(`<:success:1578749069147504650> Added **${form.option.label}** to the panel.`, `<:success:1578749069147504650> تمت إضافة **${form.option.label}** للوحة.`), allowedMentions: { parse: [] } });
     },
 };
 

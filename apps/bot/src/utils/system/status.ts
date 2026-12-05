@@ -19,11 +19,11 @@ export async function systemStatus(interaction: ChatInputCommandInteraction, man
         try {
             await configureStatusPanel(interaction.guildId, selectedChannel.id, interaction.user.id, interaction.client);
             await interaction.editReply({
-                content: L(`✅ Status panel set in <#${selectedChannel.id}>. It updates by itself.`, `✅ تم ضبط لوحة الحالة في <#${selectedChannel.id}>. تتحدث تلقائياً.`),
+                content: L(`<:success:1578749069147504650> Status panel set in <#${selectedChannel.id}>. It updates by itself.`, `<:success:1578749069147504650> تم ضبط لوحة الحالة في <#${selectedChannel.id}>. تتحدث تلقائياً.`),
             });
         } catch (error) {
             await interaction.editReply({
-                content: L(`❌ Couldn't set the status panel: ${String(error)}`, `❌ ما قدرت أضبط لوحة الحالة: ${String(error)}`),
+                content: L(`<:close:1578748691442049164> Couldn't set the status panel: ${String(error)}`, `<:close:1578748691442049164> ما قدرت أضبط لوحة الحالة: ${String(error)}`),
             });
         }
         return;

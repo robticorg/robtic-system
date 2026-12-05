@@ -47,7 +47,7 @@ export default {
 
         if (action === "deny") {
             const denied = new EmbedBuilder()
-                .setTitle(L("❌ Request denied", "❌ تم رفض الطلب"))
+                .setTitle(L("<:close:1578748691442049164> Request denied", "<:close:1578748691442049164> تم رفض الطلب"))
                 .setColor(COLORS.error)
                 .setDescription(L(
                     `<@${interaction.user.id}> denied <@${request.moderatorId}>'s ${request.type} request against <@${request.targetId}>.`,

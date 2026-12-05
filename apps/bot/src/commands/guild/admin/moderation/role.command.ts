@@ -216,7 +216,7 @@ async function runMultiple(interaction: ChatInputCommandInteraction, client: Bot
         }
         collector.stop();
 
-        const head = stopped ? `⏹️ ${L("Stopped.", "تم الإيقاف.")}` : `✅ ${L("Done.", "تم.")}`;
+        const head = stopped ? `⏹️ ${L("Stopped.", "تم الإيقاف.")}` : `<:success:1578749069147504650> ${L("Done.", "تم.")}`;
         await update({
             content: `${head} ${line()}`
                 + (protectedCount ? `\n${L(`${n(protectedCount)} skipped: their highest role is at or above yours.`, `${n(protectedCount)} تم تخطيهم: رتبتهم أعلى من رتبتك أو تساويها.`)}` : ""),

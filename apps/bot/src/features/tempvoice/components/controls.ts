@@ -110,9 +110,9 @@ async function runControl(i: ButtonInteraction | StringSelectMenuInteraction, ac
             const menu = new StringSelectMenuBuilder().setCustomId(`${TV_PREFIX}set:region`).setPlaceholder(L("Voice region", "منطقة الصوت")).addOptions(REGIONS.map(([v, n]) => ({ label: n, value: v })));
             return i.reply({ components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)], flags: MessageFlags.Ephemeral });
         }
-        case "lock": return toggle(i, ctx, "locked", ["🔒 Locked: only trusted people can join.", "🔒 انقفلت: بس الموثوقين يقدرون يدخلون."], ["🔓 Unlocked: anyone can join.", "🔓 انفتحت: أي أحد يقدر يدخل."]);
-        case "hide": return toggle(i, ctx, "hidden", ["🙈 Hidden: only trusted people can see it.", "🙈 مخفية: بس الموثوقين يشوفونها."], ["👁️ Visible again.", "👁️ صارت ظاهرة."]);
-        case "chat": return toggle(i, ctx, "chatLocked", ["💭 Chat locked: only you and trusted people can write.", "💭 الشات انقفل: بس أنت والموثوقين تكتبون."], ["💬 Chat open.", "💬 الشات مفتوح."]);
+        case "lock": return toggle(i, ctx, "locked", ["<:padlock:1578748892571508776> Locked: only trusted people can join.", "<:padlock:1578748892571508776> انقفلت: بس الموثوقين يقدرون يدخلون."], ["<:padlockunlocked:1578748903275102351> Unlocked: anyone can join.", "<:padlockunlocked:1578748903275102351> انفتحت: أي أحد يقدر يدخل."]);
+        case "hide": return toggle(i, ctx, "hidden", ["<:hide:1578748740997615748> Hidden: only trusted people can see it.", "<:hide:1578748740997615748> مخفية: بس الموثوقين يشوفونها."], ["<:view:1578749096066551858> Visible again.", "<:view:1578749096066551858> صارت ظاهرة."]);
+        case "chat": return toggle(i, ctx, "chatLocked", ["💭 Chat locked: only you and trusted people can write.", "💭 الشات انقفل: بس أنت والموثوقين تكتبون."], ["<:message:1578748878294089808> Chat open.", "<:message:1578748878294089808> الشات مفتوح."]);
         case "trust": return i.reply({ content: L("Who? Picking someone already trusted untrusts them.", "مين؟ إذا اخترت شخص موثوق ينشال من الموثوقين."), components: [pickRow("trust", L("Pick a member", "اختر عضو"))], flags: MessageFlags.Ephemeral });
         case "block": return i.reply({ content: L("Who? Picking someone already blocked unblocks them.", "مين؟ إذا اخترت شخص محظور ينفك حظره."), components: [pickRow("block", L("Pick a member", "اختر عضو"))], flags: MessageFlags.Ephemeral });
         case "invite": return i.reply({ components: [pickRow("invite", L("Who to invite", "مين تدعو"))], flags: MessageFlags.Ephemeral });
@@ -134,7 +134,7 @@ async function runControl(i: ButtonInteraction | StringSelectMenuInteraction, ac
         }
         case "reset": {
             await TempVoiceRepository.resetPref(channel.guild.id, ctx.member.id);
-            return reply(i, L("♻️ Forgot your saved settings: your next room starts fresh.", "♻️ نسيت إعداداتك المحفوظة: غرفتك الجاية تبدأ من جديد."));
+            return reply(i, L("<:replay:1578748909465903195> Forgot your saved settings: your next room starts fresh.", "<:replay:1578748909465903195> نسيت إعداداتك المحفوظة: غرفتك الجاية تبدأ من جديد."));
         }
         case "music": {
             const bots = musicBotsInGuild(channel.guild.id);
@@ -181,17 +181,17 @@ export const tvModalHandler: ComponentHandler<ModalSubmitInteraction> = {
             tvLog(ctx.channel.guild, "tempvoice_rename", ctx.channel, ctx.member, { name: value, from: ctx.room.name });
             await TempVoiceRepository.update(ctx.room.channelId, { name: value, renames: [...ctx.room.renames.filter((t) => Date.now() - t < 600_000), Date.now()] });
             await remember(ctx, { name: value });
-            return reply(i, L(`✏️ Renamed to **${value}**.`, `✏️ صار اسمها **${value}**.`));
+            return reply(i, L(`<:edit:1578748411711201443> Renamed to **${value}**.`, `<:edit:1578748411711201443> صار اسمها **${value}**.`));
         }
         if (action === "limit") {
             const n = Number(value);
             if (!Number.isInteger(n) || n < 0 || n > TV_LIMITS.userLimit) return reply(i, L("Write a number from 0 to 99.", "اكتب رقم من 0 إلى 99."));
             await ctx.channel.setUserLimit(n, "Temp voice: limit set by its owner").catch(() => null);
             await remember(ctx, { limit: n });
-            return reply(i, n ? L(`👥 Up to ${n} people.`, `👥 الحد ${n} أشخاص.`) : L("👥 No limit.", "👥 بلا حد."));
+            return reply(i, n ? L(`<:group:1578741523703537664> Up to ${n} people.`, `<:group:1578741523703537664> الحد ${n} أشخاص.`) : L("<:group:1578741523703537664> No limit.", "<:group:1578741523703537664> بلا حد."));
         }
         await i.client.rest.put(`/channels/${ctx.channel.id}/voice-status`, { body: { status: value } }).catch(() => null);
-        return reply(i, value ? L("💬 Status set.", "💬 تم تعيين الحالة.") : L("💬 Status cleared.", "💬 انمسحت الحالة."));
+        return reply(i, value ? L("<:message:1578748878294089808> Status set.", "<:message:1578748878294089808> تم تعيين الحالة.") : L("<:message:1578748878294089808> Status cleared.", "<:message:1578748878294089808> انمسحت الحالة."));
     },
 };
 
@@ -226,19 +226,19 @@ export const tvPickHandler: ComponentHandler<UserSelectMenuInteraction> = {
         const wasBlocked = room.blocked.includes(target.id);
         if (action === "trust") {
             if (trusted.includes(target.id)) { trusted = trusted.filter((x) => x !== target.id); text = L(`<@${target.id}> isn't trusted any more.`, `<@${target.id}> ما عاد موثوق.`); }
-            else { trusted.push(target.id); blocked = blocked.filter((x) => x !== target.id); text = L(`✅ <@${target.id}> is trusted: they can join even when it's locked.`, `✅ <@${target.id}> صار موثوق: يقدر يدخل حتى لو مقفلة.`); }
+            else { trusted.push(target.id); blocked = blocked.filter((x) => x !== target.id); text = L(`<:success:1578749069147504650> <@${target.id}> is trusted: they can join even when it's locked.`, `<:success:1578749069147504650> <@${target.id}> صار موثوق: يقدر يدخل حتى لو مقفلة.`); }
         } else if (action === "block") {
             if (blocked.includes(target.id)) { blocked = blocked.filter((x) => x !== target.id); text = L(`<@${target.id}> is unblocked.`, `<@${target.id}> انفك حظره.`); }
             else {
                 blocked.push(target.id); trusted = trusted.filter((x) => x !== target.id);
                 await ctx.channel.members.get(target.id)?.voice.disconnect("Temp voice: blocked by the owner").catch(() => null);
-                text = L(`⛔ <@${target.id}> is blocked from this room.`, `⛔ <@${target.id}> انحظر من الغرفة.`);
+                text = L(`<:block:1578748683791503390> <@${target.id}> is blocked from this room.`, `<:block:1578748683791503390> <@${target.id}> انحظر من الغرفة.`);
             }
         } else {
             if (!trusted.includes(target.id)) trusted.push(target.id);
             blocked = blocked.filter((x) => x !== target.id);
-            await ctx.channel.send({ content: L(`📨 <@${target.id}>, <@${room.ownerId}> invited you to this room.`, `📨 <@${target.id}>، <@${room.ownerId}> دعاك لهذه الغرفة.`), allowedMentions: { users: [target.id] } }).catch(() => null);
-            text = L(`📨 Invited <@${target.id}>: they can join even when it's locked.`, `📨 دعيت <@${target.id}>: يقدر يدخل حتى لو مقفلة.`);
+            await ctx.channel.send({ content: L(`<:message:1578748878294089808> <@${target.id}>, <@${room.ownerId}> invited you to this room.`, `<:message:1578748878294089808> <@${target.id}>، <@${room.ownerId}> دعاك لهذه الغرفة.`), allowedMentions: { users: [target.id] } }).catch(() => null);
+            text = L(`<:message:1578748878294089808> Invited <@${target.id}>: they can join even when it's locked.`, `<:message:1578748878294089808> دعيت <@${target.id}>: يقدر يدخل حتى لو مقفلة.`);
         }
         const next = (await TempVoiceRepository.update(room.channelId, { trusted, blocked })) ?? room;
         if (action === "block") tvLog(ctx.channel.guild, "tempvoice_block", ctx.channel, ctx.member, { member: target.id, blocked: !wasBlocked });
@@ -262,7 +262,7 @@ export const tvPeopleHandler: ComponentHandler<StringSelectMenuInteraction> = {
             return i.update({ content: L(`👢 Kicked <@${target.id}>.`, `👢 طردت <@${target.id}>.`), components: [], allowedMentions: { parse: [] } });
         }
         await setOwner(ctx.channel, ctx.room, target, ctx.s, { kind: "transfer", by: ctx.member });
-        return i.update({ content: L(`🔁 The room is <@${target.id}>'s now.`, `🔁 الغرفة صارت لـ <@${target.id}>.`), components: [], allowedMentions: { parse: [] } });
+        return i.update({ content: L(`<:replay:1578748909465903195> The room is <@${target.id}>'s now.`, `<:replay:1578748909465903195> الغرفة صارت لـ <@${target.id}>.`), components: [], allowedMentions: { parse: [] } });
     },
 };
 
@@ -271,7 +271,7 @@ export const tvConfirmHandler: ComponentHandler<ButtonInteraction> = {
     run: async (i: ButtonInteraction) => {
         const ctx = await contextOf(i, "delete");
         if (!ctx) return;
-        await i.update({ content: L("🗑️ Deleting the room…", "🗑️ جاري حذف الغرفة…"), components: [] }).catch(() => null);
+        await i.update({ content: L("<:trash:1578749078475636797> Deleting the room…", "<:trash:1578749078475636797> جاري حذف الغرفة…"), components: [] }).catch(() => null);
         await closeRoom(ctx.channel.guild, ctx.channel.id, ctx.s, "owner", ctx.member);
     },
 };

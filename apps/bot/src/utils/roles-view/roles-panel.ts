@@ -146,7 +146,7 @@ export function renderRolesPanel(session: RolesSession) {
     })}**`));
     const notes = [
         ...(filtered ? [`-# ${filtered}`] : []),
-        ...(session.staffApiDown ? [`-# ⚠️ ${t("roles.staff_down", lang)}`] : []),
+        ...(session.staffApiDown ? [`-# <:warning:1578749104303902810> ${t("roles.staff_down", lang)}`] : []),
     ];
     if (notes.length) container.addTextDisplayComponents(d => d.setContent(notes.join("\n")));
 

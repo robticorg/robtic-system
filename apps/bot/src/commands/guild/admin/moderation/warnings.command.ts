@@ -37,7 +37,7 @@ export default {
         await interaction.editReply({
             embeds: [
                 new EmbedBuilder()
-                    .setTitle(L(`⚠️ Warnings: ${target.username}`, `⚠️ تحذيرات: ${target.username}`))
+                    .setTitle(L(`<:warning:1578749104303902810> Warnings: ${target.username}`, `<:warning:1578749104303902810> تحذيرات: ${target.username}`))
                     .setDescription(lines.join("\n\n"))
                     .setColor(COLORS.warning)
                     .setFooter({ text: L(`${warns.length} warning(s) · Punishment level ${level}/100 (${levelInfo.name}) · /warn remove to take one off`, `${warns.length} تحذير · مستوى العقوبة ${level}/100 (${levelInfo.name}) · ‎/warn remove لإزالة واحد`) })

@@ -22,7 +22,7 @@ export const ACTIVITY_OPTIONS: ActivityOption[] = [
         value: "xp",
         label: "نـظـام الـتـفـاعـل",
         description: "شوف كم تقدر تحصل بس من تفاعلك بالسيرفر",
-        emoji: "⭐",
+        emoji: "<:star:1578749064378458142>",
         content: `
         **السلام عليكم ورحمة الله وبركاته
 
@@ -97,7 +97,7 @@ export const ACTIVITY_OPTIONS: ActivityOption[] = [
         value: "combo",
         label: "نـظـام الـكـومـبـو",
         description: "اعمل كومبو انت و خويك و فوز بافضل جوايز",
-        emoji: "💬",
+        emoji: "<:message:1578748878294089808>",
         content: `
         # مكافآت الكومبو
 

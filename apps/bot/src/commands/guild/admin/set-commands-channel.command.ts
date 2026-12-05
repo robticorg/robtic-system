@@ -24,7 +24,7 @@ export default {
 
         await interaction.editReply({
             embeds: [new EmbedBuilder()
-                .setTitle(L("✅ Commands channel set", "✅ تم ضبط روم الأوامر"))
+                .setTitle(L("<:success:1578749069147504650> Commands channel set", "<:success:1578749069147504650> تم ضبط روم الأوامر"))
                 .setColor(COLORS.success)
                 .setDescription(L(`Non-command messages in <#${channel.id}> will now be removed automatically. Any message starting with a symbol (this bot's or another bot's prefix) is left alone.`, `رسائل غير الأوامر في <#${channel.id}> بتنحذف تلقائياً. أي رسالة تبدأ برمز (بادئة هذا البوت أو بوت ثاني) تبقى.`))],
         });

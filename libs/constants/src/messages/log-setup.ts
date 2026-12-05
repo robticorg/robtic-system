@@ -13,19 +13,19 @@ export const LOG_SETUP_MESSAGES = bilingual({
     selectPlaceholder: "Pick a log type to set up…",
     selectPrompt: "Pick a log type to set up:",
 
-    alreadyConfiguredTitle: "⚠️ This log is already set",
+    alreadyConfiguredTitle: "<:warning:1578749104303902810> This log is already set",
     alreadyConfiguredDescription: (label: string, serverName: string, channelMention: string) =>
         `**${label}** is already set.\n\n**Server:** ${serverName}\n**Channel:** ${channelMention}`,
     overrideButtonLabel: "Replace",
-    overrideButtonEmoji: "⚠️",
+    overrideButtonEmoji: "<:warning:1578749104303902810>",
 
     modalTitle: (label: string) => `Set up: ${label}`,
-    botNotInServer: (serverId: string) => `❌ I'm not in server \`${serverId}\`.`,
+    botNotInServer: (serverId: string) => `<:close:1578748691442049164> I'm not in server \`${serverId}\`.`,
     channelNotFound: (channelId: string, guildName: string) =>
-        `❌ Channel \`${channelId}\` wasn't found in **${guildName}**, or isn't a text channel.`,
+        `<:close:1578748691442049164> Channel \`${channelId}\` wasn't found in **${guildName}**, or isn't a text channel.`,
 
-    configuredTitle: "✅ Log channel set",
-    updatedTitle: "🔄 Log channel changed",
+    configuredTitle: "<:success:1578749069147504650> Log channel set",
+    updatedTitle: "<:replay:1578748909465903195> Log channel changed",
     logTypeFieldName: "Log type",
     serverFieldName: "Server",
     channelFieldName: "Channel",
@@ -38,19 +38,19 @@ export const LOG_SETUP_MESSAGES = bilingual({
     selectPlaceholder: "اختر نوع اللوق…",
     selectPrompt: "اختر نوع اللوق اللي تبي تضبطه:",
 
-    alreadyConfiguredTitle: "⚠️ هذا اللوق مضبوط من قبل",
+    alreadyConfiguredTitle: "<:warning:1578749104303902810> هذا اللوق مضبوط من قبل",
     alreadyConfiguredDescription: (label: string, serverName: string, channelMention: string) =>
         `**${label}** مضبوط من قبل.\n\n**السيرفر:** ${serverName}\n**الروم:** ${channelMention}`,
     overrideButtonLabel: "استبدال",
-    overrideButtonEmoji: "⚠️",
+    overrideButtonEmoji: "<:warning:1578749104303902810>",
 
     modalTitle: (label: string) => `ضبط: ${label}`,
-    botNotInServer: (serverId: string) => `❌ أنا مو موجود في السيرفر \`${serverId}\`.`,
+    botNotInServer: (serverId: string) => `<:close:1578748691442049164> أنا مو موجود في السيرفر \`${serverId}\`.`,
     channelNotFound: (channelId: string, guildName: string) =>
-        `❌ الروم \`${channelId}\` غير موجود في **${guildName}** أو ليس روم كتابي.`,
+        `<:close:1578748691442049164> الروم \`${channelId}\` غير موجود في **${guildName}** أو ليس روم كتابي.`,
 
-    configuredTitle: "✅ تم ضبط روم اللوق",
-    updatedTitle: "🔄 تم تغيير روم اللوق",
+    configuredTitle: "<:success:1578749069147504650> تم ضبط روم اللوق",
+    updatedTitle: "<:replay:1578748909465903195> تم تغيير روم اللوق",
     logTypeFieldName: "نوع اللوق",
     serverFieldName: "السيرفر",
     channelFieldName: "الروم",

@@ -86,7 +86,7 @@ export async function executeMute(
         )
         .setTimestamp();
     if (member && !timedOut) {
-        logEmbed.setFooter({ text: L("⚠️ Discord refused the timeout. Check my role position and the Moderate Members permission.", "⚠️ رفض ديسكورد التايم أوت. تأكد من ترتيب رتبتي وصلاحية Moderate Members.") });
+        logEmbed.setFooter({ text: L("<:warning:1578749104303902810> Discord refused the timeout. Check my role position and the Moderate Members permission.", "<:warning:1578749104303902810> رفض ديسكورد التايم أوت. تأكد من ترتيب رتبتي وصلاحية Moderate Members.") });
     }
 
     const noticeChannel = await getLogChannel(client, "punishments_notice", guildId) as TextChannel | null;
@@ -165,7 +165,7 @@ export default {
                     const sent = await sendShortcutProofDM(client, interaction.user.id, "mute", guildId, target.id, reasonKey, String(durationHours));
                     await interaction.reply({
                         content: sent
-                            ? L("📩 Check your DMs: send the proof there to finish this mute.", "📩 شيك على الخاص: أرسل الدليل هناك عشان يكتمل الميوت.")
+                            ? L("<:message:1578748878294089808> Check your DMs: send the proof there to finish this mute.", "<:message:1578748878294089808> شيك على الخاص: أرسل الدليل هناك عشان يكتمل الميوت.")
                             : errorText(L("I couldn't DM you for the proof (check your privacy settings). Ask a Manager+ to run it instead.", "ما قدرت أراسلك بالخاص للدليل (شيك إعدادات الخصوصية). اطلب من Manager+ ينفذه.")),
                     });
                     return;
@@ -227,7 +227,7 @@ export default {
             await interaction.editReply({
                 embeds: [
                     new EmbedBuilder()
-                        .setTitle(L("✅ Mute appealed", "✅ تم استئناف الميوت"))
+                        .setTitle(L("<:success:1578749069147504650> Mute appealed", "<:success:1578749069147504650> تم استئناف الميوت"))
                         .setColor(COLORS.success)
                         .addFields(
                             { name: L("Member", "العضو"), value: `<@${target.id}>`, inline: true },

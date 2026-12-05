@@ -36,7 +36,7 @@ export const reasonCreateHandler: ComponentHandler<ModalSubmitInteraction> = {
         await interaction.editReply({
             embeds: [
                 new EmbedBuilder()
-                    .setTitle(L("✅ Reason added", "✅ تمت إضافة السبب"))
+                    .setTitle(L("<:success:1578749069147504650> Reason added", "<:success:1578749069147504650> تمت إضافة السبب"))
                     .setColor(COLORS.success)
                     .addFields(
                         { name: L("Key", "المفتاح"), value: `\`${key}\``, inline: true },

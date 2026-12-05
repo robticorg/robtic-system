@@ -10,7 +10,7 @@ export const targetLabel = (command: string): string =>
 export function buildShortcutListEmbed(shortcuts: IShortcutDoc[]): EmbedBuilder {
     const lines = shortcuts.map(s => {
         const mode = SHORTCUT_DELETE_MODE_SHORT[s.deleteMode as ShortcutDeleteMode];
-        const restricted = s.allowedRoleIds.length || s.channelIds.length ? " 🔒" : "";
+        const restricted = s.allowedRoleIds.length || s.channelIds.length ? " <:padlock:1578748892571508776>" : "";
         const off = s.enabled ? "" : " ⏸️";
         return `• \`${s.trigger}\` → \`${targetLabel(s.command)}\`${s.argsTemplate ? ` \`${s.argsTemplate}\`` : ""} · ${mode}${restricted}${off}`;
     });
@@ -19,7 +19,7 @@ export function buildShortcutListEmbed(shortcuts: IShortcutDoc[]): EmbedBuilder 
         .setTitle(L("Shortcuts", "الاختصارات"))
         .setColor(COLORS.info)
         .setDescription(lines.join("\n") || L("No shortcuts yet.", "ما في اختصارات لين الحين."))
-        .setFooter({ text: L("🔒 restricted · ⏸️ off · /shortcut info <trigger> for more", "🔒 مقيد · ⏸️ مقفل · /shortcut info <الاختصار> للتفاصيل") });
+        .setFooter({ text: L("<:padlock:1578748892571508776> restricted · ⏸️ off · /shortcut info <trigger> for more", "<:padlock:1578748892571508776> مقيد · ⏸️ مقفل · /shortcut info <الاختصار> للتفاصيل") });
 }
 
 /** Everything about one shortcut, including its restrictions and usage. */

@@ -113,7 +113,7 @@ export async function buildHistoryEmbed(guild: Guild, target: ComboTarget): Prom
         }).join("\n")
         : L("No past combos yet.", "لا توجد كومبوهات سابقة بعد.");
 
-    return baseEmbed(L(`📜 Combo history — ${target.username}`, `📜 سجل الكومبو — ${target.username}`)).setDescription(description.slice(0, 4096));
+    return baseEmbed(L(`<:document:1578748701407584460> Combo history — ${target.username}`, `<:document:1578748701407584460> سجل الكومبو — ${target.username}`)).setDescription(description.slice(0, 4096));
 }
 
 export async function buildLeaderboardEmbed(
@@ -156,7 +156,7 @@ export async function buildSettingsEmbed(guild: Guild): Promise<EmbedBuilder> {
     const max = settings?.maxScorePerMessage ?? COMBO_CONFIG.maxScorePerMessage;
     const isCustom = settings?.minScorePerMessage != null || settings?.maxScorePerMessage != null;
 
-    return baseEmbed(L("⚙️ Combo settings", "⚙️ إعدادات الكومبو")).addFields(
+    return baseEmbed(L("<:setting:1578749030282821693> Combo settings", "<:setting:1578749030282821693> إعدادات الكومبو")).addFields(
         { name: L("Champion role", "رتبة البطل"), value: role ? `${role}` : L("Not set", "غير مُعدة") },
         { name: L("Combo points per message", "نقاط الكومبو لكل رسالة"), value: `${min} — ${max}${isCustom ? "" : L(" (default)", " (افتراضي)")}` },
     );

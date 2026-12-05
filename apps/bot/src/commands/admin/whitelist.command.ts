@@ -38,7 +38,7 @@ export default {
         if (interaction.user.id !== SUPER_ADMIN_ID) {
             await interaction.reply({
                 embeds: [new EmbedBuilder()
-                    .setDescription(L("❌ You are not authorized to use this command.", "❌ ليس لديك صلاحية هذا الأمر."))
+                    .setDescription(L("<:close:1578748691442049164> You are not authorized to use this command.", "<:close:1578748691442049164> ليس لديك صلاحية هذا الأمر."))
                     .setColor(COLORS.error)],
                 flags: MessageFlags.Ephemeral,
             });
@@ -55,7 +55,7 @@ export default {
 
             await interaction.editReply({
                 embeds: [new EmbedBuilder()
-                    .setTitle(L("✅ Super user added", "✅ تمت إضافة مستخدم خارق"))
+                    .setTitle(L("<:success:1578749069147504650> Super user added", "<:success:1578749069147504650> تمت إضافة مستخدم خارق"))
                     .setColor(COLORS.success)
                     .setDescription(L(`${user} (\`${user.id}\`) can now use any command in any server.`, `${user} (\`${user.id}\`) صار يقدر يستخدم أي أمر في أي سيرفر.`))],
             });
@@ -68,7 +68,7 @@ export default {
 
             await interaction.editReply({
                 embeds: [new EmbedBuilder()
-                    .setTitle(L("✅ Super user removed", "✅ تم حذف المستخدم الخارق"))
+                    .setTitle(L("<:success:1578749069147504650> Super user removed", "<:success:1578749069147504650> تم حذف المستخدم الخارق"))
                     .setColor(COLORS.success)
                     .setDescription(L(`${user} (\`${user.id}\`) no longer has super user access.`, `${user} (\`${user.id}\`) ما عاد عنده صلاحية المستخدم الخارق.`))],
             });

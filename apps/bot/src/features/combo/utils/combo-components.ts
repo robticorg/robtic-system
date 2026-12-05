@@ -34,13 +34,13 @@ export function buildComboNavRow(invokerId: string, isAdmin: boolean): ActionRow
     const options: { label: string; description: string; value: ComboPage; emoji: string }[] = [
         { label: L("Status", "الحالة"), description: L("Your combo right now", "حالة الكومبو الحالية الخاصة بك"), value: "status", emoji: "🔥" },
         { label: L("Stats", "الإحصائيات"), description: L("Your combo in detail", "إحصائيات مفصلة عن الكومبو"), value: "statistics", emoji: "📊" },
-        { label: L("History", "السجل"), description: L("Your past combos", "الكومبوهات السابقة الخاصة بك"), value: "history", emoji: "📜" },
+        { label: L("History", "السجل"), description: L("Your past combos", "الكومبوهات السابقة الخاصة بك"), value: "history", emoji: "<:document:1578748701407584460>" },
         { label: L("Leaderboards", "لوحة المتصدرين"), description: L("The server's combo leaderboards", "لوحات متصدري الكومبو في السيرفر"), value: "leaderboards", emoji: "🏆" },
         { label: L("Records", "الأرقام القياسية"), description: L("The server's all-time records", "الأرقام القياسية للسيرفر منذ البداية"), value: "records", emoji: "🏛️" },
     ];
 
     if (isAdmin) {
-        options.push({ label: L("Settings", "الإعدادات"), description: L("Champion role (staff)", "إعداد رتبة البطل (للمشرفين)"), value: "settings", emoji: "⚙️" });
+        options.push({ label: L("Settings", "الإعدادات"), description: L("Champion role (staff)", "إعداد رتبة البطل (للمشرفين)"), value: "settings", emoji: "<:setting:1578749030282821693>" });
     }
 
     const menu = new StringSelectMenuBuilder()

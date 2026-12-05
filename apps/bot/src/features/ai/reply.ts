@@ -63,7 +63,7 @@ export function limitLine(c: { blocked?: "day" | "week" | "burst"; left?: number
  */
 export function answerPayload(text: string, guildId: string, u: { mode: AiMode; left?: number; usedPct?: number }): MessageEditOptions {
     const label = u.mode === "fun"
-        ? L(`💬 ${u.left ?? 0} answers left today`, `💬 متبقي ${u.left ?? 0} إجابة اليوم`)
+        ? L(`<:message:1578748878294089808> ${u.left ?? 0} answers left today`, `<:message:1578748878294089808> متبقي ${u.left ?? 0} إجابة اليوم`)
         : L(`📊 Server: ${u.usedPct ?? 0}% of today used`, `📊 السيرفر: استُخدم ${u.usedPct ?? 0}% من اليوم`);
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder().setCustomId(aiLeftId(u.mode, guildId)).setStyle(ButtonStyle.Secondary).setLabel(label),

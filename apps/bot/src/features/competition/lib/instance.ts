@@ -279,7 +279,7 @@ export class CompetitionBotInstance {
         entry.messageId = post.id;
         await entry.save();
         if (post.channelId === message.channelId) await message.delete().catch(() => null);
-        else await reply(L(`✅ #${number} <@${userId}> posted in <#${post.channelId}>.`, `✅ #${number} <@${userId}> انرسل في <#${post.channelId}>.`));
+        else await reply(L(`<:success:1578749069147504650> #${number} <@${userId}> posted in <#${post.channelId}>.`, `<:success:1578749069147504650> #${number} <@${userId}> انرسل في <#${post.channelId}>.`));
     }
 
     private async setVoting(open: boolean, reply: (c: string) => Promise<unknown>): Promise<void> {
@@ -292,7 +292,7 @@ export class CompetitionBotInstance {
         await reply(open ? L("Voting is open: adding the buttons…", "التصويت مفتوح: جاري إضافة الأزرار…") : L("Ending the competition: removing every button…", "إنهاء المسابقة: جاري إزالة كل الأزرار…"));
         const { ok, failed } = await this.editAllPosts(state);
         await this.refreshLeaderboard().catch(e => this.warn("leaderboard", e));
-        await reply(L(`${open ? "✅ Voting is open." : "🏁 The competition has ended."} ${ok} post(s) updated${failed ? `, ${failed} couldn't be (deleted?)` : ""}.`, `${open ? "✅ التصويت مفتوح." : "🏁 انتهت المسابقة."} تم تحديث ${ok} منشور${failed ? `، و ${failed} ما قدرت (محذوفة؟)` : ""}.`));
+        await reply(L(`${open ? "<:success:1578749069147504650> Voting is open." : "<:flag:1578748732793684059> The competition has ended."} ${ok} post(s) updated${failed ? `, ${failed} couldn't be (deleted?)` : ""}.`, `${open ? "<:success:1578749069147504650> التصويت مفتوح." : "<:flag:1578748732793684059> انتهت المسابقة."} تم تحديث ${ok} منشور${failed ? `، و ${failed} ما قدرت (محذوفة؟)` : ""}.`));
     }
 
     private async toggleHide(reply: (c: string) => Promise<unknown>): Promise<void> {
@@ -361,7 +361,7 @@ export class CompetitionBotInstance {
     /** Back to a fresh competition: every post and the leaderboard deleted, entries and votes gone. Room and token stay. */
     private async reset(message: Message<true>, reply: (c: string) => Promise<unknown>): Promise<void> {
         if (!message.channel.isTextBased()) return;
-        await reply(L("⚠️ This deletes **every** participant post, all votes and the leaderboard. Type `confirm` within 30 seconds.", "⚠️ هذا يحذف **كل** منشورات المتسابقين وكل الأصوات والتوب. اكتب `confirm` خلال 30 ثانية."));
+        await reply(L("<:warning:1578749104303902810> This deletes **every** participant post, all votes and the leaderboard. Type `confirm` within 30 seconds.", "<:warning:1578749104303902810> هذا يحذف **كل** منشورات المتسابقين وكل الأصوات والتوب. اكتب `confirm` خلال 30 ثانية."));
         const answer = await message.channel.awaitMessages({ filter: m => m.author.id === message.author.id, max: 1, time: 30_000 }).catch(() => null);
         if (answer?.first()?.content.trim().toLowerCase() !== "confirm") return void await reply(L("Reset cancelled.", "تم إلغاء المسح."));
 
@@ -389,8 +389,8 @@ export class CompetitionBotInstance {
             }),
         ]);
         await reply(L(
-            `♻️ The competition was reset: ${messages.length - failed} message(s) deleted${failed ? `, ${failed} couldn't be (delete them by hand)` : ""}. The next \`!register\` is #1.`,
-            `♻️ تم مسح المسابقة: انحذفت ${messages.length - failed} رسالة${failed ? `، و ${failed} ما قدرت (احذفها يدوي)` : ""}. أول \`!register\` ياخذ #1.`,
+            `<:replay:1578748909465903195> The competition was reset: ${messages.length - failed} message(s) deleted${failed ? `, ${failed} couldn't be (delete them by hand)` : ""}. The next \`!register\` is #1.`,
+            `<:replay:1578748909465903195> تم مسح المسابقة: انحذفت ${messages.length - failed} رسالة${failed ? `، و ${failed} ما قدرت (احذفها يدوي)` : ""}. أول \`!register\` ياخذ #1.`,
         ));
     }
 
@@ -465,7 +465,7 @@ export class CompetitionBotInstance {
             else failed.push(entry.number);
             await sleep(1_000);
         }
-        await reply(L(`✅ Sent to ${sent}/${targets.length}.${failed.length ? ` Failed (DMs closed?): ${failed.map(n => `#${n}`).join(", ")}` : ""}`, `✅ انرسل لـ ${sent}/${targets.length}.${failed.length ? ` ما وصل (الخاص مقفل؟): ${failed.map(n => `#${n}`).join("، ")}` : ""}`));
+        await reply(L(`<:success:1578749069147504650> Sent to ${sent}/${targets.length}.${failed.length ? ` Failed (DMs closed?): ${failed.map(n => `#${n}`).join(", ")}` : ""}`, `<:success:1578749069147504650> انرسل لـ ${sent}/${targets.length}.${failed.length ? ` ما وصل (الخاص مقفل؟): ${failed.map(n => `#${n}`).join("، ")}` : ""}`));
     }
 
     // ── buttons ──────────────────────────────────────────────────────────────
@@ -511,7 +511,7 @@ export class CompetitionBotInstance {
 
         const hasLine = interaction.message.attachments.some(a => a.name === "line.png");
         await interaction.update({ components: buildEntryPost(entry, state, await voteCount(this.guildId, number), this.emojis, hasLine), allowedMentions: { parse: [] } });
-        await interaction.followUp({ content: L(`✅ Voted for **#${number}** <@${entry.userId}>`, `✅ تم التصويت للمتسابق **#${number}** <@${entry.userId}>`), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }).catch(() => null);
+        await interaction.followUp({ content: L(`<:success:1578749069147504650> Voted for **#${number}** <@${entry.userId}>`, `<:success:1578749069147504650> تم التصويت للمتسابق **#${number}** <@${entry.userId}>`), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }).catch(() => null);
     }
 
     /** The red button under "do you want to remove your vote?". */

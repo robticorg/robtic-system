@@ -3,7 +3,7 @@ import { bilingual } from "@utils/lang-context";
 /** Static user-facing text shared across every bot module. */
 export const SHARED_MESSAGES = {
     /** Leads every plain-text refusal, so a failure still reads as one at a glance. */
-    errorPrefix: "❌",
+    errorPrefix: "<:close:1578748691442049164>",
 } as const;
 
 /** Replies produced by the shared interaction pipeline (permission/cooldown/component checks). */

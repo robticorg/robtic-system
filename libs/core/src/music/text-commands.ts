@@ -72,7 +72,7 @@ export async function handleMusicMessage(receiver: MusicBotInstance, message: Me
             case "play": {
                 if (!parsed.rest) return void await reply(bot, message, L("Write a song name or a link after the command, like `play never gonna give you up`.", "يرجى كتابة اسم الأغنية أو الرابط بعد الأمر، مثال: `ش عزرائيل`."));
                 const { track, queued } = await bot.play(parsed.rest, { requestedBy: message.author.username, voiceChannelId: voiceChannelId!, textChannelId: voiceChannelId! });
-                if (queued) await reply(bot, message, L(`➕ Added to the queue: **${track.title}**`, `➕ تمت الإضافة إلى القائمة: **${track.title}**`));
+                if (queued) await reply(bot, message, L(`<:add:1578748503923101699> Added to the queue: **${track.title}**`, `<:add:1578748503923101699> تمت الإضافة إلى القائمة: **${track.title}**`));
                 return;
             }
             case "stop":
@@ -99,6 +99,6 @@ export async function handleMusicMessage(receiver: MusicBotInstance, message: Me
         }
     } catch (e) {
         Logger.warn(`text command ${parsed.command}: ${(e as Error).message}`, "music");
-        await reply(bot, message, `❌ ${(e as Error).message}`);
+        await reply(bot, message, `<:close:1578748691442049164> ${(e as Error).message}`);
     }
 }

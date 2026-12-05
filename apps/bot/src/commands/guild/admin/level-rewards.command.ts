@@ -11,7 +11,7 @@ import { L } from "@utils";
 /** "Message 10 + Voice 5" — what a level-reward role requires. */
 function describe(reward: { messageLevel: number | null; voiceLevel: number | null }): string {
     return [
-        reward.messageLevel ? L(`💬 Message **${reward.messageLevel}**`, `💬 الرسائل **${reward.messageLevel}**`) : "",
+        reward.messageLevel ? L(`<:message:1578748878294089808> Message **${reward.messageLevel}**`, `<:message:1578748878294089808> الرسائل **${reward.messageLevel}**`) : "",
         reward.voiceLevel ? L(`🎙️ Voice **${reward.voiceLevel}**`, `🎙️ الصوت **${reward.voiceLevel}**`) : "",
     ].filter(Boolean).join(" + ");
 }

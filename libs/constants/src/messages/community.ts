@@ -10,11 +10,11 @@ export const COMMUNITY_MESSAGES = bilingual({
     supportPenaltyTitle: "🎫 Support penalty",
 
     sessionTitles: {
-        created: "📩 Support session opened",
+        created: "<:message:1578748878294089808> Support session opened",
         claimed: "🤚 Support session claimed",
-        resolved: "✅ Support session resolved",
+        resolved: "<:success:1578749069147504650> Support session resolved",
         "auto-closed": "⏰ Support session closed automatically",
-        reassigned: "🔄 Support session reassigned",
+        reassigned: "<:replay:1578748909465903195> Support session reassigned",
     } as Record<string, string>,
 
     aiDecisionTitle: (fallback: boolean) => `🤖 AI decision${fallback ? " (fallback)" : ""}`,
@@ -22,19 +22,19 @@ export const COMMUNITY_MESSAGES = bilingual({
     levelDownDecayTitle: "📉 Level down (inactivity)",
     xpDecayTitle: "📉 XP lost (inactivity)",
 
-    staffPenaltyTitle: "⚠️ Staff support penalty",
+    staffPenaltyTitle: "<:warning:1578749104303902810> Staff support penalty",
 
-    staffReminderTitle: "📌 Support channel reminder",
+    staffReminderTitle: "<:bookmark:1578748685485998160> Support channel reminder",
     staffReminderDescription:
         "Hey! You and another staff member have been chatting in a **support channel**.\n\n" +
         "Please keep support channels for helping members. Use staff channels for talk between staff.",
 
-    claimWarningTitle: "⚠️ Session already claimed",
+    claimWarningTitle: "<:warning:1578749104303902810> Session already claimed",
     claimWarningDescription: (channelId: string) =>
         `Another staff member already claimed the support session in <#${channelId}>.\n\n` +
         "Please don't step into claimed sessions. If the assigned staff member doesn't answer for **10 minutes**, the session is reassigned automatically.",
 
-    claimTakeoverTitle: "🔄 Session reassigned to you",
+    claimTakeoverTitle: "<:replay:1578748909465903195> Session reassigned to you",
     claimTakeoverDescription: (channelId: string, originalStaffId: string) =>
         `The previous staff member (<@${originalStaffId}>) didn't answer for over **10 minutes** in <#${channelId}>.\n\n` +
         "The session is yours now. Please help the member.",
@@ -59,11 +59,11 @@ export const COMMUNITY_MESSAGES = bilingual({
     supportPenaltyTitle: "🎫 خصم دعم",
 
     sessionTitles: {
-        created: "📩 فتح جلسة دعم",
+        created: "<:message:1578748878294089808> فتح جلسة دعم",
         claimed: "🤚 استلام جلسة دعم",
-        resolved: "✅ حل جلسة دعم",
+        resolved: "<:success:1578749069147504650> حل جلسة دعم",
         "auto-closed": "⏰ إغلاق جلسة دعم تلقائياً",
-        reassigned: "🔄 تحويل جلسة دعم",
+        reassigned: "<:replay:1578748909465903195> تحويل جلسة دعم",
     } as Record<string, string>,
 
     aiDecisionTitle: (fallback: boolean) => `🤖 قرار الذكاء الاصطناعي${fallback ? " (احتياطي)" : ""}`,
@@ -71,19 +71,19 @@ export const COMMUNITY_MESSAGES = bilingual({
     levelDownDecayTitle: "📉 نزول مستوى (عدم نشاط)",
     xpDecayTitle: "📉 خسارة خبرة (عدم نشاط)",
 
-    staffPenaltyTitle: "⚠️ خصم على الإداري",
+    staffPenaltyTitle: "<:warning:1578749104303902810> خصم على الإداري",
 
-    staffReminderTitle: "📌 تذكير روم الدعم",
+    staffReminderTitle: "<:bookmark:1578748685485998160> تذكير روم الدعم",
     staffReminderDescription:
         "هلا! أنت وإداري ثاني تسولفون في **روم دعم**.\n\n" +
         "خلوا رومات الدعم لمساعدة الأعضاء، واستخدموا رومات الإدارة للسوالف بينكم.",
 
-    claimWarningTitle: "⚠️ الجلسة مستلمة",
+    claimWarningTitle: "<:warning:1578749104303902810> الجلسة مستلمة",
     claimWarningDescription: (channelId: string) =>
         `إداري ثاني استلم جلسة الدعم في <#${channelId}>.\n\n` +
         "لا تتدخل في الجلسات المستلمة. إذا ما رد الإداري المسؤول خلال **10 دقائق**، الجلسة تتحول تلقائياً.",
 
-    claimTakeoverTitle: "🔄 تحولت لك الجلسة",
+    claimTakeoverTitle: "<:replay:1578748909465903195> تحولت لك الجلسة",
     claimTakeoverDescription: (channelId: string, originalStaffId: string) =>
         `الإداري السابق (<@${originalStaffId}>) ما رد أكثر من **10 دقائق** في <#${channelId}>.\n\n` +
         "الجلسة صارت لك. ساعد العضو.",

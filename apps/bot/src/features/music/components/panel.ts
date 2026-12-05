@@ -121,13 +121,13 @@ export const musicPanelModalHandler: ComponentHandler<ModalSubmitInteraction> = 
             const { track, queued } = await pick.bot.play(query, { requestedBy: interaction.user.username, voiceChannelId: voice!, textChannelId: voice! });
             return interaction.editReply({
                 content: queued
-                    ? L(`➕ Added to the queue: **${track.title}**`, `➕ تمت الإضافة إلى القائمة: **${track.title}**`)
+                    ? L(`<:add:1578748503923101699> Added to the queue: **${track.title}**`, `<:add:1578748503923101699> تمت الإضافة إلى القائمة: **${track.title}**`)
                     : L(`▶️ Playing **${track.title}** in <#${voice}>.`, `▶️ جارٍ تشغيل **${track.title}** في <#${voice}>.`),
                 allowedMentions: { parse: [] },
             });
         } catch (e) {
             Logger.warn(`panel play: ${(e as Error).message}`, "music");
-            return interaction.editReply({ content: `❌ ${(e as Error).message}`, allowedMentions: { parse: [] } });
+            return interaction.editReply({ content: `<:close:1578748691442049164> ${(e as Error).message}`, allowedMentions: { parse: [] } });
         }
     },
 };

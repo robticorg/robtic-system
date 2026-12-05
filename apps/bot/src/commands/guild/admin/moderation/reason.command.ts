@@ -91,7 +91,7 @@ export default {
             }
 
             await interaction.editReply({
-                embeds: [new EmbedBuilder().setTitle(L("✅ Reason removed", "✅ تم حذف السبب")).setDescription(L(`\`${key}\` was deleted.`, `تم حذف \`${key}\`.`)).setColor(COLORS.success).setTimestamp()],
+                embeds: [new EmbedBuilder().setTitle(L("<:success:1578749069147504650> Reason removed", "<:success:1578749069147504650> تم حذف السبب")).setDescription(L(`\`${key}\` was deleted.`, `تم حذف \`${key}\`.`)).setColor(COLORS.success).setTimestamp()],
             });
             return;
         }
@@ -114,7 +114,7 @@ export default {
             await interaction.editReply({
                 embeds: [
                     new EmbedBuilder()
-                        .setTitle(L("📋 Punishment reasons", "📋 أسباب العقوبات"))
+                        .setTitle(L("<:list:1578748856215273522> Punishment reasons", "<:list:1578748856215273522> أسباب العقوبات"))
                         .addFields(fields.slice(0, 25))
                         .setColor(COLORS.info)
                         .setFooter({ text: L(`${reasons.length} reason(s)`, `${reasons.length} سبب`) })

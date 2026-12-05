@@ -92,7 +92,7 @@ export async function executeWarn(
     const stepText = step ? await runWarnStep(client, guildId, targetId, targetUsername, member, step, count) : null;
 
     const embed = new EmbedBuilder()
-        .setTitle(L(`⚠️ Warning #${warnNo}`, `⚠️ تحذير #${warnNo}`))
+        .setTitle(L(`<:warning:1578749104303902810> Warning #${warnNo}`, `<:warning:1578749104303902810> تحذير #${warnNo}`))
         .setColor(COLORS.warning)
         .addFields(
             { name: L("Member", "العضو"), value: `<@${targetId}>`, inline: true },
@@ -155,7 +155,7 @@ export default {
                     const sent = await sendShortcutProofDM(client, interaction.user.id, "warn", guildId, target.id, reasonKey);
                     await interaction.reply({
                         content: sent
-                            ? L("📩 Check your DMs: send the proof there to finish this warning.", "📩 شيك على الخاص: أرسل الدليل هناك عشان يكتمل التحذير.")
+                            ? L("<:message:1578748878294089808> Check your DMs: send the proof there to finish this warning.", "<:message:1578748878294089808> شيك على الخاص: أرسل الدليل هناك عشان يكتمل التحذير.")
                             : errorText(L("I couldn't DM you for the proof (check your privacy settings). Ask a Manager+ to run it instead.", "ما قدرت أراسلك بالخاص للدليل (شيك إعدادات الخصوصية). اطلب من Manager+ ينفذه.")),
                     });
                     return;
@@ -191,7 +191,7 @@ export default {
             await interaction.editReply({
                 embeds: [
                     new EmbedBuilder()
-                        .setTitle(L(`✅ Warning #${warnNo} removed`, `✅ انشال التحذير #${warnNo}`))
+                        .setTitle(L(`<:success:1578749069147504650> Warning #${warnNo} removed`, `<:success:1578749069147504650> انشال التحذير #${warnNo}`))
                         .setColor(COLORS.success)
                         .addFields(
                             { name: L("Member", "العضو"), value: `<@${target.id}>`, inline: true },

@@ -30,13 +30,13 @@ export async function panelList(interaction: ChatInputCommandInteraction) {
         const name = p.name ?? p.key;
         const sent = sentPanels.filter(s => s.panelKey === p.key);
         const status = sent.length > 0
-            ? `✅ Sent ${sent.length}x (${sent.map(s => `<#${s.channelId}>`).join(", ")})`
-            : L("❌ Not sent", "❌ ما انرسلت");
+            ? `<:success:1578749069147504650> Sent ${sent.length}x (${sent.map(s => `<#${s.channelId}>`).join(", ")})`
+            : L("<:close:1578748691442049164> Not sent", "<:close:1578748691442049164> ما انرسلت");
         return `**${name}** (\`${p.key}\`) — ${status}`;
     });
 
     const embed = new EmbedBuilder()
-        .setTitle(L("📋 Panels", "📋 اللوحات"))
+        .setTitle(L("<:list:1578748856215273522> Panels", "<:list:1578748856215273522> اللوحات"))
         .setDescription(lines.join("\n"))
         .setColor(COLORS.info)
         .setFooter({ text: L(`${panels.length} panel(s) available`, `${panels.length} لوحة متاحة`) })
@@ -74,7 +74,7 @@ export async function panelSend(interaction: ChatInputCommandInteraction) {
         });
 
         await interaction.editReply({
-            content: L(`✅ Panel **${name}** sent to <#${channel.id}>.`, `✅ انرسلت اللوحة **${name}** إلى <#${channel.id}>.`),
+            content: L(`<:success:1578749069147504650> Panel **${name}** sent to <#${channel.id}>.`, `<:success:1578749069147504650> انرسلت اللوحة **${name}** إلى <#${channel.id}>.`),
         });
         return;
     }
@@ -110,7 +110,7 @@ export async function panelSend(interaction: ChatInputCommandInteraction) {
     });
 
     await interaction.editReply({
-        content: L(`✅ Panel **${name}** sent to <#${channel.id}>.`, `✅ انرسلت اللوحة **${name}** إلى <#${channel.id}>.`),
+        content: L(`<:success:1578749069147504650> Panel **${name}** sent to <#${channel.id}>.`, `<:success:1578749069147504650> انرسلت اللوحة **${name}** إلى <#${channel.id}>.`),
     });
 }
 
@@ -139,7 +139,7 @@ export async function panelDelete(interaction: ChatInputCommandInteraction) {
     const panel = await getPanel(sentPanel.panelKey);
 
     await interaction.editReply({
-        content: `🗑️ Deleted panel **${panel?.name ?? sentPanel.panelKey}** from <#${sentPanel.channelId}>.`,
+        content: `<:trash:1578749078475636797> Deleted panel **${panel?.name ?? sentPanel.panelKey}** from <#${sentPanel.channelId}>.`,
     });
 }
 

@@ -539,7 +539,7 @@ export class MusicBotInstance {
                 await this.nowMessage?.edit({
                     embeds: [new EmbedBuilder()
                         .setColor(0xed4245)
-                        .setDescription(L(`❌ Couldn't play **${track.title}**.`, `❌ تعذّر تشغيل **${track.title}**.`))],
+                        .setDescription(L(`<:close:1578748691442049164> Couldn't play **${track.title}**.`, `<:close:1578748691442049164> تعذّر تشغيل **${track.title}**.`))],
                     files: [],
                     components: [],
                 }).catch(() => null);
