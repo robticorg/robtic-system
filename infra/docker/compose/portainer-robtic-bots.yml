@@ -3,7 +3,7 @@
 # .github/workflows/deploy*.yml pushes `:production` and an immutable `:sha-<commit>` tag.
 #
 # Settings live in the admin console's Vault (admin.robtic.org → Vault): one app per bot (robtic-system,
-# robtic-staff, robtic-ticket, robtic-engine, robtic-guard, robtic-minecraft) holds its tokens, databases and tuning.
+# robtic-staff, robtic-ticket, robtic-engine, robtic-guard, robtic-minecraft, robtic-center) holds its tokens, databases and tuning.
 # The Portainer stack keeps only each app's access key (ROBTIC_*_VAULT_KEY). Every container starts through
 # /vault/vault-run (installed on the host by robtic-admin's infra/vault), which loads its app's settings first; the
 # values written here are wiring that belongs to this file (roles, ports, internal addresses), not settings.
@@ -311,6 +311,23 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+  # RobTic Center (robticorg/robtic-center): private bot that keeps linked roles in the RobTic Center in step with the
+  # branches' roles (Documents/robtic_center.md). Setup comes from the dashboard (robtic.org/discord/public/center) through
+  # its own database. The Vault (robtic-center): CENTER_BOT_TOKEN, CENTER_MONGODB_URI. Until they're set it waits quietly.
+  # The key is optional here so the stack still deploys before the owner adds it.
+  robtic-center:
+    <<: *vault
+    image: ghcr.io/robticorg/robtic-center:${CENTER_IMAGE_TAG:-production}
+    container_name: robtic-center
+    command: ["bun", "src/index.ts"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    logging: *logging
+    environment:
+      NODE_ENV: production
+      ROBTIC_VAULT_KEY: ${ROBTIC_CENTER_VAULT_KEY:-}
+    networks: [internal]
 
 networks:
   internal:
