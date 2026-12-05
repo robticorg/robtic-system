@@ -28,14 +28,14 @@ export const HELP = bilingual({
     categoryLabel: (category: string) => category,
     overviewSelectLabel: "🏠 Overview",
     selectPlaceholder: "📂 Pick a command category…",
-    title: (botName: string) => `📖 ${botName}: commands`,
-    categoryTitle: (botName: string, category: string) => `📖 ${botName}: ${category}`,
+    title: (botName: string) => `<:document:1578748701407584460> ${botName}: commands`,
+    categoryTitle: (botName: string, category: string) => `<:document:1578748701407584460> ${botName}: ${category}`,
     intro: (prefix: string) =>
         `Every command works two ways: type \`${prefix}command\` in chat, or use \`/command\`.\n` +
         "Get a command wrong (a missing argument, say) and I'll reply with how to use it.",
     categoriesLine: (categories: string[]) => `**Categories:** ${categories.join(" • ")}`,
     pickPrompt: "Use the menu below to browse a category's commands and how to use them.",
-    slashOnlyNote: (name: string) => `⚠️ Slash only: use \`/${name}\` (it opens a form).`,
+    slashOnlyNote: (name: string) => `<:warning:1578749104303902810> Slash only: use \`/${name}\` (it opens a form).`,
     footer: (count: number) => `${count} ${plural(count, "command", "commands")} • ! or / both work`,
     emptyCategory: "No commands in this category.",
     noCommands: "No commands are available here.",
@@ -51,7 +51,7 @@ export const HELP = bilingual({
     detailHint: (prefix: string) => `Want one command in full? \`${prefix}help <command>\` lists every form of it.`,
     /** Shown under a command that has subcommands, instead of listing all of them. */
     subcommandCount: (count: number) => `${count} ${plural(count, "subcommand", "subcommands")}`,
-    commandTitle: (botName: string, name: string) => `📖 ${botName}: /${name}`,
+    commandTitle: (botName: string, name: string) => `<:document:1578748701407584460> ${botName}: /${name}`,
     unknownCommand: (input: string, prefix: string) => `There's no command called \`${input}\`. Use \`${prefix}help\` to see them all.`,
     pageFooter: (page: number, pages: number, count: number) =>
         `Page ${page}/${pages} • ${count} ${plural(count, "command", "commands")} • ! or / both work`,
@@ -69,14 +69,14 @@ export const HELP = bilingual({
     categoryLabel: (category: string) => CATEGORY_AR[category] ?? category,
     overviewSelectLabel: "🏠 نظرة عامة",
     selectPlaceholder: "📂 اختر قسم الأوامر…",
-    title: (botName: string) => `📖 ${botName}: الأوامر`,
-    categoryTitle: (botName: string, category: string) => `📖 ${botName}: ${category}`,
+    title: (botName: string) => `<:document:1578748701407584460> ${botName}: الأوامر`,
+    categoryTitle: (botName: string, category: string) => `<:document:1578748701407584460> ${botName}: ${category}`,
     intro: (prefix: string) =>
         `كل أمر يشتغل بطريقتين: اكتب \`${prefix}الأمر\` في الشات، أو استخدم \`/الأمر\`.\n` +
         "إذا كتبت الأمر غلط (مثلاً ناقص شي) بأرد عليك بطريقة استخدامه.",
     categoriesLine: (categories: string[]) => `**الأقسام:** ${categories.join(" • ")}`,
     pickPrompt: "استخدم القائمة تحت لتصفح أوامر كل قسم وطريقة استخدامها.",
-    slashOnlyNote: (name: string) => `⚠️ سلاش فقط: استخدم \`/${name}\` (يفتح نموذج).`,
+    slashOnlyNote: (name: string) => `<:warning:1578749104303902810> سلاش فقط: استخدم \`/${name}\` (يفتح نموذج).`,
     footer: (count: number) => `${count} أمر • ! أو / كلها تشتغل`,
     emptyCategory: "ما في أوامر في هذا القسم.",
     noCommands: "ما في أوامر متاحة هنا.",
@@ -90,7 +90,7 @@ export const HELP = bilingual({
     categoryCount: (name: string, count: number) => `${name} \`${count}\``,
     detailHint: (prefix: string) => `تبي تفاصيل أمر معين؟ \`${prefix}help <الأمر>\` يعرض كل طرق استخدامه.`,
     subcommandCount: (count: number) => `${count} أمر فرعي`,
-    commandTitle: (botName: string, name: string) => `📖 ${botName}: /${name}`,
+    commandTitle: (botName: string, name: string) => `<:document:1578748701407584460> ${botName}: /${name}`,
     unknownCommand: (input: string, prefix: string) => `ما في أمر اسمه \`${input}\`. استخدم \`${prefix}help\` لتشوف كل الأوامر.`,
     pageFooter: (page: number, pages: number, count: number) => `صفحة ${page}/${pages} • ${count} أمر • ! أو / كلها تشتغل`,
     prevButton: "<",
@@ -105,24 +105,24 @@ export const HELP = bilingual({
 
 /** Per-category emoji for the help dropdown/embeds; falls back to 📁. */
 export const HELP_CATEGORY_EMOJI: Record<string, string> = {
-    General: "📋",
+    General: "<:list:1578748856215273522>",
     Streak: "🔥",
     Economy: "🪙",
-    Activity: "💬",
+    Activity: "<:message:1578748878294089808>",
     Profile: "🪪",
     Leaderboard: "🏆",
     Leveling: "📈",
-    Moderation: "🛡️",
+    Moderation: "<:shield:1578749034636648590>",
     Partnership: "🤝",
     Projects: "🚀",
-    Configuration: "⚙️",
-    Admin: "🔑",
-    Utility: "🧰",
+    Configuration: "<:setting:1578749030282821693>",
+    Admin: "<:key:1578748748253630645>",
+    Utility: "<:configuration:1578748693060915270>",
 };
 
 /** Static content of the moderation command-reference embed. */
 export const MODERATION_HELP = bilingual({
-    title: "🛡️ Moderation commands",
+    title: "<:shield:1578749034636648590> Moderation commands",
     fields: [
         { name: "Warnings", value: ["`/warn add @user <reason>`: warn someone; each warning gets a number on this server (#1, #2…)", "`/warn remove @user <number>`: remove one (pick it from the list); `!warn remove @user 12`", "`/warnings @user`: their warnings that still count"].join("\n") },
         { name: "Mutes", value: ["`/mute add @user <reason> [duration]`: mute someone", "`/mute remove @user <case>`: unmute (keeps the level)", "`/mute appeal @user <case>`: appeal (takes the level points back)", "`/mute list @user`: every mute"].join("\n") },
@@ -133,7 +133,7 @@ export const MODERATION_HELP = bilingual({
         { name: "Punishment levels", value: ["Each punishment adds to a member's level:", "• **Warn** +5 · **Mute** +10 · **Ban** +20", "", "**At level:** `20` warning role · `40` final warning role · `60` auto mute · `80` temporary ban · `100` permanent ban", "", "Junior moderators' punishments go to a senior for approval."].join("\n") },
     ],
 }, {
-    title: "🛡️ أوامر الإشراف",
+    title: "<:shield:1578749034636648590> أوامر الإشراف",
     fields: [
         { name: "التحذيرات", value: ["`/warn add @عضو <السبب>`: تحذير عضو، ولكل تحذير رقم في السيرفر (#1، #2…)", "`/warn remove @عضو <الرقم>`: إزالة تحذير (اختره من القائمة)؛ `!warn remove @عضو 12`", "`/warnings @عضو`: تحذيراته الفعّالة"].join("\n") },
         { name: "الميوت", value: ["`/mute add @عضو <السبب> [المدة]`: ميوت لعضو", "`/mute remove @عضو <الحالة>`: فك الميوت (المستوى يبقى)", "`/mute appeal @عضو <الحالة>`: استئناف (يرجع نقاط المستوى)", "`/mute list @عضو`: كل الميوتات"].join("\n") },

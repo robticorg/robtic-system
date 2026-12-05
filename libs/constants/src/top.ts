@@ -30,12 +30,12 @@ export const TOP_DEFAULT_ACCENT = "#3d7bff";
 
 /** Emoji shown in each leaderboard's title. */
 export const TOP_CATEGORY_EMOJI: Record<TopCategory, string> = {
-    "messages-xp": "⭐",
+    "messages-xp": "<:star:1578749064378458142>",
     "voice-xp": "🎧",
     streak: "🔥",
-    combo: "💬",
+    combo: "<:message:1578748878294089808>",
     points: "🎯",
-    messages: "📨",
+    messages: "<:message:1578748878294089808>",
     voice: "🎙️",
     xp: "📈",
 };

@@ -237,7 +237,7 @@ export default {
             await interaction.editReply({
                 embeds: [
                     new EmbedBuilder()
-                        .setTitle(L("🛡️ Security", "🛡️ الحماية"))
+                        .setTitle(L("<:shield:1578749034636648590> Security", "<:shield:1578749034636648590> الحماية"))
                         .setColor(COLORS.info)
                         .addFields(
                             { name: L("On", "مفعّل"), value: config.enabled ? L("Yes", "نعم") : L("No", "لا"), inline: true },

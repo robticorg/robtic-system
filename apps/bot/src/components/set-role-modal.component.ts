@@ -31,7 +31,7 @@ const setRoleModalHandler: ComponentHandler<ModalSubmitInteraction> = {
         const role = guild?.roles.cache.get(roleId);
         if (!role) {
             await interaction.editReply({
-                embeds: [new EmbedBuilder().setDescription(L(`❌ Role \`${roleId}\` not found in this server.`, `❌ الرتبة \`${roleId}\` غير موجودة في السيرفر.`)).setColor(COLORS.error)],
+                embeds: [new EmbedBuilder().setDescription(L(`<:close:1578748691442049164> Role \`${roleId}\` not found in this server.`, `<:close:1578748691442049164> الرتبة \`${roleId}\` غير موجودة في السيرفر.`)).setColor(COLORS.error)],
             });
             return;
         }
@@ -41,7 +41,7 @@ const setRoleModalHandler: ComponentHandler<ModalSubmitInteraction> = {
         await interaction.editReply({
             embeds: [
                 new EmbedBuilder()
-                    .setTitle(L("✅ Role set", "✅ تم ضبط الرتبة"))
+                    .setTitle(L("<:success:1578749069147504650> Role set", "<:success:1578749069147504650> تم ضبط الرتبة"))
                     .setColor(COLORS.success)
                     .addFields(
                         { name: L("Type", "النوع"), value: label, inline: true },

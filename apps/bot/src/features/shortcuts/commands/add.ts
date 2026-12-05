@@ -15,7 +15,7 @@ export const add: FeatureSubcommandHandler = async (interaction, client) => {
     if (!command || !trigger) {
         await interaction.editReply({
             embeds: [new EmbedBuilder().setColor(COLORS.error).setDescription(
-                L("❌ That came through without ", "❌ وصل الطلب بدون ") + (!command ? "`command`" : "`trigger`") + ".\n" +
+                L("<:close:1578748691442049164> That came through without ", "<:close:1578748691442049164> وصل الطلب بدون ") + (!command ? "`command`" : "`trigger`") + ".\n" +
                 L("Discord is showing an old copy of `/shortcut`: close it and pick the entry again, ", "ديسكورد يعرض نسخة قديمة من `/shortcut`: سكرها واختر من جديد، ") +
                 L("or use the prefix form: `shortcut add \"points balance\" c`.", "أو استخدم الأمر الكتابي: `shortcut add \"points balance\" c`.")
             )],
@@ -26,7 +26,7 @@ export const add: FeatureSubcommandHandler = async (interaction, client) => {
     if (!isReachableTarget(client, command)) {
         await interaction.editReply({
             embeds: [new EmbedBuilder().setColor(COLORS.error).setDescription(
-                L(`❌ \`${command}\` is not a runnable command.\n`, `❌ \`${command}\` ليس أمر يشتغل.\n`) +
+                L(`<:close:1578748691442049164> \`${command}\` is not a runnable command.\n`, `<:close:1578748691442049164> \`${command}\` ليس أمر يشتغل.\n`) +
                 L("Pick a suggestion from the list: commands with subcommands need the whole path, like `warn add`.", "اختر من الاقتراحات: الأوامر اللي فيها أوامر فرعية تحتاج المسار كامل، مثل `warn add`.")
             )],
         });
@@ -36,7 +36,7 @@ export const add: FeatureSubcommandHandler = async (interaction, client) => {
     if (!isShortcutDeleteMode(deleteMode)) {
         await interaction.editReply({
             embeds: [new EmbedBuilder().setColor(COLORS.error).setDescription(
-                L(`❌ Unknown cleanup mode \`${deleteMode}\`. Use one of: ${SHORTCUT_DELETE_MODES.map(m => `\`${m}\``).join(", ")}.`, `❌ طريقة التنظيف \`${deleteMode}\` غير معروفة. استخدم: ${SHORTCUT_DELETE_MODES.map(m => `\`${m}\``).join("، ")}.`)
+                L(`<:close:1578748691442049164> Unknown cleanup mode \`${deleteMode}\`. Use one of: ${SHORTCUT_DELETE_MODES.map(m => `\`${m}\``).join(", ")}.`, `<:close:1578748691442049164> طريقة التنظيف \`${deleteMode}\` غير معروفة. استخدم: ${SHORTCUT_DELETE_MODES.map(m => `\`${m}\``).join("، ")}.`)
             )],
         });
         return;
@@ -44,7 +44,7 @@ export const add: FeatureSubcommandHandler = async (interaction, client) => {
 
     if (!trigger) {
         await interaction.editReply({
-            embeds: [new EmbedBuilder().setColor(COLORS.error).setDescription(L("❌ The trigger can't be empty.", "❌ كلمة الاختصار ما تكون فاضية."))],
+            embeds: [new EmbedBuilder().setColor(COLORS.error).setDescription(L("<:close:1578748691442049164> The trigger can't be empty.", "<:close:1578748691442049164> كلمة الاختصار ما تكون فاضية."))],
         });
         return;
     }

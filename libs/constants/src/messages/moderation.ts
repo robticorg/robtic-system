@@ -2,13 +2,13 @@ import { bilingual } from "@utils/lang-context";
 
 /** Display titles per punishment type, reused across proof, approval, and notice embeds. */
 export const PUNISH_TITLES = bilingual({
-    warn: "⚠️ Warning",
+    warn: "<:warning:1578749104303902810> Warning",
     mute: "🔇 Mute",
-    ban: "🔨 Ban",
+    ban: "<:block:1578748683791503390> Ban",
 }, {
-    warn: "⚠️ تحذير",
+    warn: "<:warning:1578749104303902810> تحذير",
     mute: "🔇 ميوت",
-    ban: "🔨 باند",
+    ban: "<:block:1578748683791503390> باند",
 });
 
 /** Text for the proof-of-evidence modal, DM prompt, and proof log embed. */
@@ -27,7 +27,7 @@ export const PUNISH_PROOF_MESSAGES = bilingual({
     dmDescription: (type: string, targetId: string) =>
         `You used the \`${type}\` shortcut on <@${targetId}>. Attach proof below before this action is finalized.`,
     dmButtonLabel: "Submit proof",
-    dmButtonEmoji: "📎",
+    dmButtonEmoji: "<:attachment:1578748510055039006>",
 }, {
     modalTitle: (typeTitle: string) => `${typeTitle}: الدليل مطلوب`,
     noteLabel: "ملاحظة الدليل",
@@ -43,7 +43,7 @@ export const PUNISH_PROOF_MESSAGES = bilingual({
     dmDescription: (type: string, targetId: string) =>
         `استخدمت اختصار \`${type}\` على <@${targetId}>. أرفق الدليل تحت قبل اعتماد العقوبة.`,
     dmButtonLabel: "إرسال الدليل",
-    dmButtonEmoji: "📎",
+    dmButtonEmoji: "<:attachment:1578748510055039006>",
 });
 
 /** Text for the senior-approval request posted to the punishments case channel. */
@@ -58,9 +58,9 @@ export const PUNISH_APPROVAL_MESSAGES = bilingual({
     permanentBanValue: "Permanent ban",
     tempBanValue: (days: string) => `Temporary ban (${days} day(s))`,
     approveLabel: "Approve",
-    approveEmoji: "✅",
+    approveEmoji: "<:success:1578749069147504650>",
     denyLabel: "Deny",
-    denyEmoji: "❌",
+    denyEmoji: "<:close:1578748691442049164>",
 }, {
     title: (typeTitle: string) => `${typeTitle}: تحتاج موافقة`,
     targetFieldName: "العضو",
@@ -72,7 +72,7 @@ export const PUNISH_APPROVAL_MESSAGES = bilingual({
     permanentBanValue: "باند دائم",
     tempBanValue: (days: string) => `باند مؤقت (${days} يوم)`,
     approveLabel: "موافقة",
-    approveEmoji: "✅",
+    approveEmoji: "<:success:1578749069147504650>",
     denyLabel: "رفض",
-    denyEmoji: "❌",
+    denyEmoji: "<:close:1578748691442049164>",
 });

@@ -16,7 +16,7 @@ function englishRules(): ContainerBuilder {
 
         .addTextDisplayComponents(td =>
             td.setContent(
-                "⚠ **Important:** This server follows **[Discord Terms of Service](https://discord.com/terms)** before anything else.\n" +
+                "<:warning:1578749104303902810> **Important:** This server follows **[Discord Terms of Service](https://discord.com/terms)** before anything else.\n" +
                 "Any violation of Discord ToS will result in immediate moderation action."
             )
         )
@@ -106,7 +106,7 @@ function arabicRules(): ContainerBuilder {
 
         .addTextDisplayComponents(td =>
             td.setContent(
-                "⚠ **مهم:** هذا السيرفر يلتزم أولاً بـ **شروط خدمة Discord (ToS)**.\n" +
+                "<:warning:1578749104303902810> **مهم:** هذا السيرفر يلتزم أولاً بـ **شروط خدمة Discord (ToS)**.\n" +
                 "أي مخالفة لشروط ديسكورد ستؤدي إلى إجراء إداري مباشر."
             )
         )

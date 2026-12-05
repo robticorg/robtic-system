@@ -69,7 +69,7 @@ export const optionRemove: FeatureSubcommandHandler = async interaction => {
 
     const sync = await syncInfoPanel(interaction.guild!, panel);
     await interaction.editReply({
-        content: L(`Removed **${option.label}**.${sync.ok ? "" : ` ⚠️ The panel message wasn't updated: ${sync.problem}`}`, `تم حذف **${option.label}**.${sync.ok ? "" : ` ⚠️ ما تحدثت رسالة اللوحة: ${sync.problem}`}`),
+        content: L(`Removed **${option.label}**.${sync.ok ? "" : ` <:warning:1578749104303902810> The panel message wasn't updated: ${sync.problem}`}`, `تم حذف **${option.label}**.${sync.ok ? "" : ` <:warning:1578749104303902810> ما تحدثت رسالة اللوحة: ${sync.problem}`}`),
         allowedMentions: { parse: [] },
     });
 };

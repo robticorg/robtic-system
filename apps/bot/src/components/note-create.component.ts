@@ -19,7 +19,7 @@ const noteCreate: ComponentHandler<ModalSubmitInteraction> = {
         await NoteRepository.create(userId, content, interaction.user.id);
 
         await interaction.editReply({
-            content: L(`✅ Note added for <@${userId}>.`, `✅ تمت إضافة ملاحظة على <@${userId}>.`),
+            content: L(`<:success:1578749069147504650> Note added for <@${userId}>.`, `<:success:1578749069147504650> تمت إضافة ملاحظة على <@${userId}>.`),
         });
     },
 };

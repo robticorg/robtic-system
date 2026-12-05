@@ -117,7 +117,7 @@ export default {
 
         const badges = await getProfileBadges(guildId, target.id, streak.record.currentStreak);
         const badgeSuffix = [
-            badges.some(b => b.id === "top-combo") ? "👑💬" : "",
+            badges.some(b => b.id === "top-combo") ? "👑<:message:1578748878294089808>" : "",
             badges.some(b => b.id === "top-streak") ? "👑🔥" : "",
         ].filter(Boolean).join(" ");
 
@@ -181,17 +181,17 @@ export default {
         embed.setTimestamp();
 
         if (isPrivate) {
-            embed.setFooter({ text: "🔒 This profile is private" });
+            embed.setFooter({ text: "<:padlock:1578748892571508776> This profile is private" });
         }
 
         const menuOptions = [
             { label: t("profile.menu_activity", lang), description: t("profile.menu_activity_desc", lang), value: "activity", emoji: emoji.status },
             { label: t("profile.menu_streak", lang), description: t("profile.menu_streak_desc", lang), value: "streak", emoji: "🔥" },
-            { label: t("profile.menu_combo", lang), description: t("profile.menu_combo_desc", lang), value: "combo", emoji: "💬" },
+            { label: t("profile.menu_combo", lang), description: t("profile.menu_combo_desc", lang), value: "combo", emoji: "<:message:1578748878294089808>" },
             ...(memberIsStaff ? [{ label: t("profile.menu_staff_activity", lang), description: t("profile.menu_staff_activity_desc", lang), value: "staff_activity", emoji: emoji.trophy }] : []),
             { label: t("profile.menu_notes", lang), description: t("profile.menu_notes_desc", lang), value: "notes", emoji: emoji.info },
             { label: t("profile.menu_history", lang), description: t("profile.menu_history_desc", lang), value: "history", emoji: emoji.note },
-            ...(isSelf ? [{ label: t("profile.menu_settings", lang), description: t("profile.menu_settings_desc", lang), value: "settings", emoji: "⚙️" }] : []),
+            ...(isSelf ? [{ label: t("profile.menu_settings", lang), description: t("profile.menu_settings_desc", lang), value: "settings", emoji: "<:setting:1578749030282821693>" }] : []),
         ];
 
         const selectMenu = new StringSelectMenuBuilder()
@@ -209,7 +209,7 @@ export default {
 async function runConfig(interaction: ChatInputCommandInteraction) {
     const member = interaction.member as GuildMember | null;
     if (!interaction.guild || !member || !(isGuildOperator(member) || await hasGuildBotAdmin(member))) {
-        await interaction.reply({ content: L("❌ Only server admins can change the bot's profile.", "❌ تغيير بروفايل البوت للإدارة فقط."), flags: MessageFlags.Ephemeral });
+        await interaction.reply({ content: L("<:close:1578748691442049164> Only server admins can change the bot's profile.", "<:close:1578748691442049164> تغيير بروفايل البوت للإدارة فقط."), flags: MessageFlags.Ephemeral });
         return;
     }
     const me = interaction.guild.members.me ?? await interaction.guild.members.fetchMe();

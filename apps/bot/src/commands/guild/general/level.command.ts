@@ -37,7 +37,7 @@ export default {
             .setTitle(L(`${target.username}'s level`, `مستوى ${target.username}`))
             .setThumbnail(target.displayAvatarURL())
             .addFields(
-                { name: L("💬 Message level", "💬 مستوى الرسائل"), value: `**${message.level}** · ${record.messageXP ?? 0} XP\n${line(message)}`, inline: true },
+                { name: L("<:message:1578748878294089808> Message level", "<:message:1578748878294089808> مستوى الرسائل"), value: `**${message.level}** · ${record.messageXP ?? 0} XP\n${line(message)}`, inline: true },
                 { name: L("🎙️ Voice level", "🎙️ مستوى الصوت"), value: `**${voice.level}** · ${record.voiceXP ?? 0} XP\n${line(voice)}`, inline: true },
                 { name: L("Total XP", "مجموع الخبرة"), value: L(`${record.totalXP} · Rank #${rank}`, `${record.totalXP} · الترتيب #${rank}`), inline: false },
                 { name: L("Messages", "الرسائل"), value: `${record.messageCount}`, inline: true },

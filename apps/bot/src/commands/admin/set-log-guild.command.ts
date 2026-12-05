@@ -37,7 +37,7 @@ export default {
         if (!guild) {
             await interaction.editReply({
                 embeds: [new EmbedBuilder()
-                    .setDescription(L(`❌ I'm not in server \`${guildId}\`. Add me there first.`, `❌ أنا مو موجود في السيرفر \`${guildId}\`. أضفني هناك أول.`))
+                    .setDescription(L(`<:close:1578748691442049164> I'm not in server \`${guildId}\`. Add me there first.`, `<:close:1578748691442049164> أنا مو موجود في السيرفر \`${guildId}\`. أضفني هناك أول.`))
                     .setColor(COLORS.error)],
             });
             return;
@@ -58,7 +58,7 @@ export default {
         }
 
         const embed = new EmbedBuilder()
-            .setTitle(L("✅ Log server set", "✅ تم ضبط سيرفر اللوقات"))
+            .setTitle(L("<:success:1578749069147504650> Log server set", "<:success:1578749069147504650> تم ضبط سيرفر اللوقات"))
             .setColor(COLORS.success)
             .addFields(
                 { name: "Guild", value: `${guild.name} (\`${guildId}\`)` },

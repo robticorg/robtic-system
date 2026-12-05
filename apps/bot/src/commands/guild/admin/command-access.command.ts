@@ -68,7 +68,7 @@ export default {
         const member = interaction.member as GuildMember | null;
         if (interaction.user.id !== SUPER_ADMIN_ID && !(member && isGuildOperator(member))) {
             await interaction.reply({
-                embeds: [new EmbedBuilder().setDescription(L("❌ You are not authorized to use this command.", "❌ ليس لديك صلاحية هذا الأمر.")).setColor(COLORS.error)],
+                embeds: [new EmbedBuilder().setDescription(L("<:close:1578748691442049164> You are not authorized to use this command.", "<:close:1578748691442049164> ليس لديك صلاحية هذا الأمر.")).setColor(COLORS.error)],
                 flags: MessageFlags.Ephemeral,
             });
             return;
@@ -117,7 +117,7 @@ export default {
             const tier = await StaffTierRepository.get(guildId, category);
             if (!tier) {
                 await interaction.editReply({
-                    embeds: [new EmbedBuilder().setColor(COLORS.error).setDescription(L(`❌ No staff-tier with key \`${category}\` exists. See \`/staff-tier list\`.`, `❌ ما في رتبة إدارة بالمفتاح \`${category}\`.`))],
+                    embeds: [new EmbedBuilder().setColor(COLORS.error).setDescription(L(`<:close:1578748691442049164> No staff-tier with key \`${category}\` exists. See \`/staff-tier list\`.`, `<:close:1578748691442049164> ما في رتبة إدارة بالمفتاح \`${category}\`.`))],
                 });
                 return;
             }

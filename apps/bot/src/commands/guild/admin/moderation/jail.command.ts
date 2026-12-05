@@ -89,7 +89,7 @@ export async function executeBan(
     }
 
     const logEmbed = new EmbedBuilder()
-        .setTitle(permanent ? L("🔒 Permanent jail", "🔒 سجن دائم") : L("🔒 Temporary jail", "🔒 سجن مؤقت"))
+        .setTitle(permanent ? L("<:padlock:1578748892571508776> Permanent jail", "<:padlock:1578748892571508776> سجن دائم") : L("<:padlock:1578748892571508776> Temporary jail", "<:padlock:1578748892571508776> سجن مؤقت"))
         .setColor(COLORS.moderation)
         .addFields(
             { name: L("Member", "العضو"), value: `<@${targetId}>`, inline: true },
@@ -102,7 +102,7 @@ export async function executeBan(
         )
         .setTimestamp();
     if (timeoutRefused) {
-        logEmbed.setFooter({ text: L("⚠️ Discord refused the timeout. Check my role position and the Moderate Members permission.", "⚠️ رفض ديسكورد التايم أوت. تأكد من ترتيب رتبتي وصلاحية Moderate Members.") });
+        logEmbed.setFooter({ text: L("<:warning:1578749104303902810> Discord refused the timeout. Check my role position and the Moderate Members permission.", "<:warning:1578749104303902810> رفض ديسكورد التايم أوت. تأكد من ترتيب رتبتي وصلاحية Moderate Members.") });
     }
 
     const noticeChannel = await getLogChannel(client, "punishments_notice", guildId) as TextChannel | null;
@@ -184,7 +184,7 @@ export default {
                     const sent = await sendShortcutProofDM(client, interaction.user.id, "ban", guildId, target.id, reasonKey, extra);
                     await interaction.reply({
                         content: sent
-                            ? L("📩 Check your DMs: send the proof there to finish this jail.", "📩 شيك على الخاص: أرسل الدليل هناك عشان يكتمل السجن.")
+                            ? L("<:message:1578748878294089808> Check your DMs: send the proof there to finish this jail.", "<:message:1578748878294089808> شيك على الخاص: أرسل الدليل هناك عشان يكتمل السجن.")
                             : errorText(L("I couldn't DM you for the proof (check your privacy settings). Ask a Manager+ to run it instead.", "ما قدرت أراسلك بالخاص للدليل (شيك إعدادات الخصوصية). اطلب من Manager+ ينفذه.")),
                     });
                     return;
@@ -221,7 +221,7 @@ export default {
                 await interaction.editReply({
                     embeds: [
                         new EmbedBuilder()
-                            .setTitle(L("✅ Member released", "✅ تم إطلاق العضو"))
+                            .setTitle(L("<:success:1578749069147504650> Member released", "<:success:1578749069147504650> تم إطلاق العضو"))
                             .setColor(COLORS.success)
                             .addFields(
                                 { name: L("Member", "العضو"), value: `<@${target.id}>`, inline: true },
@@ -250,7 +250,7 @@ export default {
             await interaction.editReply({
                 embeds: [
                     new EmbedBuilder()
-                        .setTitle(L("✅ Jail appealed", "✅ تم استئناف السجن"))
+                        .setTitle(L("<:success:1578749069147504650> Jail appealed", "<:success:1578749069147504650> تم استئناف السجن"))
                         .setColor(COLORS.success)
                         .addFields(
                             { name: L("Member", "العضو"), value: `<@${target.id}>`, inline: true },
@@ -283,7 +283,7 @@ export default {
             await interaction.editReply({
                 embeds: [
                     new EmbedBuilder()
-                        .setTitle(L(`🔒 Jail cases: ${target.username}`, `🔒 حالات السجن: ${target.username}`))
+                        .setTitle(L(`<:padlock:1578748892571508776> Jail cases: ${target.username}`, `<:padlock:1578748892571508776> حالات السجن: ${target.username}`))
                         .setDescription(lines.join("\n\n"))
                         .setColor(COLORS.moderation)
                         .setFooter({ text: L(`Punishment level ${level}/100 · ${records.length} case(s)`, `مستوى العقوبة ${level}/100 · ${records.length} حالة`) })

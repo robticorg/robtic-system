@@ -52,7 +52,7 @@ export default {
 
         const guildId = interaction.guildId;
         if (!guildId) {
-            await interaction.editReply({ content: L("❌ This command can only be used in a server.", "❌ هذا الأمر يعمل داخل السيرفر فقط.") });
+            await interaction.editReply({ content: L("<:close:1578748691442049164> This command can only be used in a server.", "<:close:1578748691442049164> هذا الأمر يعمل داخل السيرفر فقط.") });
             return;
         }
 

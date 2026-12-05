@@ -32,28 +32,28 @@ export const ChatUtils = {
         if (!("permissionOverwrites" in channel)) return null;
         if (everyoneHas(channel, "SendMessages", false)) return L("This channel is already locked.", "هذا الروم مقفل من قبل.");
         await channel.permissionOverwrites.edit(guild.id, { SendMessages: false });
-        return L("🔒 Channel locked. Members can't send messages.", "🔒 تم قفل الروم. الأعضاء ما يقدرون يرسلون.");
+        return L("<:padlock:1578748892571508776> Channel locked. Members can't send messages.", "<:padlock:1578748892571508776> تم قفل الروم. الأعضاء ما يقدرون يرسلون.");
     },
 
     unlock: async (channel: GuildTextBasedChannel, guild: Guild) => {
         if (!("permissionOverwrites" in channel)) return null;
         if (everyoneHas(channel, "SendMessages", true)) return L("This channel is already unlocked.", "هذا الروم مفتوح من قبل.");
         await channel.permissionOverwrites.edit(guild.id, { SendMessages: null });
-        return L("🔓 Channel unlocked. Members can send messages again.", "🔓 تم فتح الروم. الأعضاء يقدرون يرسلون.");
+        return L("<:padlockunlocked:1578748903275102351> Channel unlocked. Members can send messages again.", "<:padlockunlocked:1578748903275102351> تم فتح الروم. الأعضاء يقدرون يرسلون.");
     },
 
     hide: async (channel: GuildTextBasedChannel, guild: Guild) => {
         if (!("permissionOverwrites" in channel)) return null;
         if (everyoneHas(channel, "ViewChannel", false)) return L("This channel is already hidden.", "هذا الروم مخفي من قبل.");
         await channel.permissionOverwrites.edit(guild.id, { ViewChannel: false });
-        return L("🙈 Channel hidden. Members can't see it.", "🙈 تم إخفاء الروم. الأعضاء ما يشوفونه.");
+        return L("<:hide:1578748740997615748> Channel hidden. Members can't see it.", "<:hide:1578748740997615748> تم إخفاء الروم. الأعضاء ما يشوفونه.");
     },
 
     unhide: async (channel: GuildTextBasedChannel, guild: Guild) => {
         if (!("permissionOverwrites" in channel)) return null;
         if (everyoneHas(channel, "ViewChannel", true)) return L("This channel is already visible.", "هذا الروم ظاهر من قبل.");
         await channel.permissionOverwrites.edit(guild.id, { ViewChannel: null });
-        return L("👀 Channel visible again. Members can see it.", "👀 تم إظهار الروم. الأعضاء يشوفونه.");
+        return L("<:view:1578749096066551858> Channel visible again. Members can see it.", "<:view:1578749096066551858> تم إظهار الروم. الأعضاء يشوفونه.");
     },
 
     /** An unreadable duration is refused: it used to switch slowmode off silently. */

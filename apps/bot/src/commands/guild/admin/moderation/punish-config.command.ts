@@ -101,7 +101,7 @@ export default {
         await interaction.editReply({
             embeds: [
                 new EmbedBuilder()
-                    .setTitle(L("🔧 Punishment settings", "🔧 إعدادات العقوبات"))
+                    .setTitle(L("<:configuration:1578748693060915270> Punishment settings", "<:configuration:1578748693060915270> إعدادات العقوبات"))
                     .setColor(COLORS.info)
                     .addFields(
                         { name: L("Shortcut roles", "رتب الاختصارات"), value: config.shortcutRoleIds.length ? config.shortcutRoleIds.map(id => `<@&${id}>`).join(", ") : L("None", "لا يوجد") },

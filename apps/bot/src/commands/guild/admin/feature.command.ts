@@ -19,7 +19,7 @@ async function setEnabled(interaction: ChatInputCommandInteraction, enabled: boo
     if (!manifest) {
         await interaction.editReply({
             embeds: [new EmbedBuilder().setColor(COLORS.error).setDescription(
-                L(`❌ No feature called \`${key}\`. Run \`/feature list\` to see them.`, `❌ ما في نظام اسمه \`${key}\`. استخدم \`/feature list\` لتشوفها.`)
+                L(`<:close:1578748691442049164> No feature called \`${key}\`. Run \`/feature list\` to see them.`, `<:close:1578748691442049164> ما في نظام اسمه \`${key}\`. استخدم \`/feature list\` لتشوفها.`)
             )],
         });
         return;

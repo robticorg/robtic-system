@@ -2,8 +2,8 @@ import { bilingual } from "@utils/lang-context";
 
 /** Text for security-threshold alerts and their audit mirror. */
 export const SECURITY_MESSAGES = bilingual({
-    alertTitle: "🚨 Security limit reached",
-    auditTitle: "🛡️ Security alert",
+    alertTitle: "<:shieldwarning:1578749052797980722> Security limit reached",
+    auditTitle: "<:shield:1578749034636648590> Security alert",
     auditDescription: (executorId: string, event: string, count: number, limit: number, window: string) =>
         `<@${executorId}> hit a security rule for **${event}** (${count}/${limit} in ${window}).`,
 
@@ -23,8 +23,8 @@ export const SECURITY_MESSAGES = bilingual({
     emptyContent: "(empty)",
     noReasonProvided: "No reason given",
 }, {
-    alertTitle: "🚨 تم تجاوز حد الحماية",
-    auditTitle: "🛡️ تنبيه حماية",
+    alertTitle: "<:shieldwarning:1578749052797980722> تم تجاوز حد الحماية",
+    auditTitle: "<:shield:1578749034636648590> تنبيه حماية",
     auditDescription: (executorId: string, event: string, count: number, limit: number, window: string) =>
         `<@${executorId}> تجاوز حد الحماية في **${event}** (${count}/${limit} خلال ${window}).`,
 

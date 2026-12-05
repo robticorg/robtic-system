@@ -5,18 +5,18 @@ import { PointHistoryRepository } from "@database/repositories";
 
 import { L, bilingual } from "@utils";
 const SOURCE_LABEL = bilingual<Record<string, string>>({
-    message: "💬 messages",
-    combo: "🔁 combo",
+    message: "<:message:1578748878294089808> messages",
+    combo: "<:replay:1578748909465903195> combo",
     streak: "🔥 streak",
     voice: "🎙️ voice",
-    admin: "🛠️ admin",
+    admin: "<:configuration:1578748693060915270> admin",
     conversion: "✨ converted",
 }, {
-    message: "💬 الرسائل",
-    combo: "🔁 الكومبو",
+    message: "<:message:1578748878294089808> الرسائل",
+    combo: "<:replay:1578748909465903195> الكومبو",
     streak: "🔥 الستريك",
     voice: "🎙️ الصوت",
-    admin: "🛠️ الإدارة",
+    admin: "<:configuration:1578748693060915270> الإدارة",
     conversion: "✨ تحويل",
 });
 

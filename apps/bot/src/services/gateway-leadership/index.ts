@@ -105,7 +105,7 @@ export async function waitForGatewayLeadership(): Promise<void> {
         }
         Logger.error(`SPLIT BRAIN (${how}): ${other} was logged in alongside this Gateway — it is being logged out`, CTX);
         await clearGatewayConflict().catch(() => {});
-        await alertOwner(`⚠️ **Split brain detected** (${how}): two bot containers were logged in at the same time — \`${me}\` (kept, holds the lock) and \`${other}\` (logged out). Duplicate events were skipped; check \`docker ps\`.`);
+        await alertOwner(`<:warning:1578749104303902810> **Split brain detected** (${how}): two bot containers were logged in at the same time — \`${me}\` (kept, holds the lock) and \`${other}\` (logged out). Duplicate events were skipped; check \`docker ps\`.`);
     };
 
     // Every event is claimed before any listener runs: the first Gateway handles it, a second skips it.

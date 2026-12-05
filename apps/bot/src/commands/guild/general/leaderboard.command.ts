@@ -40,7 +40,7 @@ export default {
 
         const lines = pageData.map((user, i) => {
             const rank = (page - 1) * perPage + i + 1;
-            return L(`**${rank}.** <@${user.discordId}> — 💬 Lv ${user.messageLevel ?? 0} · 🎙️ Lv ${user.voiceLevel ?? 0} | ${user.totalXP} XP`, `**${rank}.** <@${user.discordId}> — 💬 مستوى ${user.messageLevel ?? 0} · 🎙️ مستوى ${user.voiceLevel ?? 0} | ${user.totalXP} خبرة`);
+            return L(`**${rank}.** <@${user.discordId}> — <:message:1578748878294089808> Lv ${user.messageLevel ?? 0} · 🎙️ Lv ${user.voiceLevel ?? 0} | ${user.totalXP} XP`, `**${rank}.** <@${user.discordId}> — <:message:1578748878294089808> مستوى ${user.messageLevel ?? 0} · 🎙️ مستوى ${user.voiceLevel ?? 0} | ${user.totalXP} خبرة`);
         });
 
         const embed = new EmbedBuilder()

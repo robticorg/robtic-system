@@ -18,7 +18,7 @@ export function decayEmbed(
         .setTitle(levelDown ? COMMUNITY_MESSAGES.levelDownDecayTitle : COMMUNITY_MESSAGES.xpDecayTitle)
         .addFields(
             { name: L("User", "العضو"), value: `<@${userId}>`, inline: true },
-            { name: L("💬 Message XP lost", "💬 خبرة رسائل مفقودة"), value: `-${loss.messageLoss}`, inline: true },
+            { name: L("<:message:1578748878294089808> Message XP lost", "<:message:1578748878294089808> خبرة رسائل مفقودة"), value: `-${loss.messageLoss}`, inline: true },
             { name: L("🎙️ Voice XP lost", "🎙️ خبرة صوت مفقودة"), value: `-${loss.voiceLoss}`, inline: true },
             { name: L("Message level", "مستوى الرسائل"), value: level(before.messageLevel, after.messageLevel), inline: true },
             { name: L("Voice level", "مستوى الصوت"), value: level(before.voiceLevel, after.voiceLevel), inline: true },
