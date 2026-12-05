@@ -6,7 +6,7 @@ import { isFeatureEnabled } from "@core/features/is-feature-enabled";
 import { musicBotsInGuild } from "@core/music";
 import { Logger } from "@logger";
 import { L } from "@utils";
-import { boardMessage } from "../utils/board";
+import { boardMessage, boardSignature } from "../utils/board";
 import { tvLog } from "./log";
 
 // Rooms: made when a member joins a hub, kept in `tempvoicerooms`, deleted once empty for the hub's delay.
@@ -132,7 +132,7 @@ export async function makeRoom(member: GuildMember, hubChannel: VoiceChannel, hu
 
         if (hub.boardPlacement === "room") {
             const msg = await channel.send(boardMessage(s.board.look, s.board.controls, hub)).catch((e) => { Logger.warn(`Guild ${guild.id}: board not posted: ${(e as Error).message}`, CTX); return null; });
-            if (msg) await TempVoiceRepository.update(channel.id, { boardMessageId: msg.id });
+            if (msg) await TempVoiceRepository.update(channel.id, { boardMessageId: msg.id, boardSignature: boardSignature(s.board.look, s.board.controls, hub) });
         }
     } finally {
         making.delete(key);

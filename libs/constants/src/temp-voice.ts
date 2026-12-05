@@ -195,12 +195,47 @@ export const defaultTvControls = (): TvControls => ({
     },
 });
 
-/** Controls as saved, over the defaults (a control added later gets its default). */
+/**
+ * Earlier defaults, per control: [label, emoji]. A server that saved its board while one of these was the default
+ * still has it stored; it is shown as today's default instead (the owner never picked it).
+ */
+export const TV_OLD_DEFAULTS: Record<TvAction, readonly (readonly [string, string])[]> = {
+    rename: [["Rename", "✏️"], ["", "✏️"]],
+    limit: [["Limit", "👥"]],
+    status: [["Status", "💬"], ["", "💬"]],
+    bitrate: [["Bitrate", "🎚️"], ["", "🎚️"]],
+    region: [["Region", "🌍"], ["", "🌍"]],
+    lock: [["Lock", "🔒"], ["", "🔒"]],
+    hide: [["Hide", "👁️"], ["", "👁️"]],
+    chat: [["Chat", "💭"], ["", "💭"]],
+    trust: [["Trust", "✅"]],
+    block: [["Block", "⛔"]],
+    kick: [["Kick", "👢"]],
+    invite: [["Invite", "📨"]],
+    music: [["Bring music", "🎵"]],
+    claim: [["Claim", "👑"]],
+    transfer: [["Transfer", "🔁"]],
+    delete: [["Delete", "🗑️"], ["", "🗑️"]],
+    reset: [["Reset", "♻️"], ["", "♻️"]],
+};
+
+/** A saved control with an earlier default emoji gets today's; its earlier default label goes too (emoji only now). */
+export function upgradeTvItem(a: TvAction, saved: Partial<TvControlItem>, d: TvControlItem): Partial<TvControlItem> {
+    const old = TV_OLD_DEFAULTS[a] ?? [];
+    const emoji = typeof saved.emoji === "string" ? saved.emoji.trim() : undefined;
+    if (emoji === undefined || !old.some(([, e]) => e === emoji)) return saved;
+    const label = typeof saved.label === "string" ? saved.label.trim() : undefined;
+    const oldLabel = label !== undefined && old.some(([l, e]) => l === label && e === emoji);
+    return { ...saved, emoji: d.emoji, ...(oldLabel ? { label: d.label } : {}) };
+}
+
+/** Controls as saved, over the defaults (a control added later gets its default, an earlier default today's). */
 export function resolveTvControls(raw: unknown): TvControls {
     const d = defaultTvControls();
     const c = (raw ?? {}) as Partial<TvControls>;
     const items = { ...d.items };
-    for (const a of TV_ACTIONS) items[a] = { ...d.items[a], ...((c.items ?? {}) as Partial<Record<TvAction, Partial<TvControlItem>>>)[a] };
+    const saved = (c.items ?? {}) as Partial<Record<TvAction, Partial<TvControlItem>>>;
+    for (const a of TV_ACTIONS) items[a] = { ...d.items[a], ...upgradeTvItem(a, saved[a] ?? {}, d.items[a]) };
     const rows = Array.isArray(c.rows) ? c.rows.filter(Array.isArray).map((r) => r.filter((a): a is TvAction => (TV_ACTIONS as readonly string[]).includes(a))) : undefined;
     const menu = Array.isArray(c.menu) ? c.menu.filter((a): a is TvAction => (TV_ACTIONS as readonly string[]).includes(a)) : undefined;
     return { display: c.display === "menu" ? "menu" : "buttons", placeholder: typeof c.placeholder === "string" ? c.placeholder : d.placeholder, items, ...(rows ? { rows } : {}), ...(menu ? { menu } : {}) };

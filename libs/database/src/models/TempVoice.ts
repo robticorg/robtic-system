@@ -46,6 +46,8 @@ export interface ITempVoiceRoom extends Document {
     /** When it last went empty (null while someone is in it): the delete timer runs from here. */
     emptySince: Date | null;
     boardMessageId: string | null;
+    /** What the board in the room's chat shows (boardSignature), so it is edited when the server's board changes. */
+    boardSignature: string | null;
     /** Recent renames (ms), for Discord's 2-per-10-minutes limit. */
     renames: number[];
     createdAt: Date;
@@ -69,6 +71,7 @@ const roomSchema = new Schema<ITempVoiceRoom>(
         blocked: { type: [String], default: [] },
         emptySince: { type: Date, default: null },
         boardMessageId: { type: String, default: null },
+        boardSignature: { type: String, default: null },
         renames: { type: [Number], default: [] },
         closedAt: { type: Date, default: null },
     },

@@ -5,7 +5,7 @@
  */
 import "./_english";
 import {
-    boardLayout, canUseControl, nameProblem, nextRoomNumber, renameWaitMs, roomName, roomOverwrites, defaultTvControls, TV_ACTIONS, TV_ROWS, type TvControls,
+    boardLayout, canUseControl, nameProblem, nextRoomNumber, renameWaitMs, roomName, roomOverwrites, defaultTvControls, resolveTvControls, TV_ACTIONS, TV_ROWS, type TvControls,
 } from "@constants/temp-voice";
 
 let failures = 0;
@@ -74,6 +74,16 @@ check("the staff role is let in", find("S")?.allow.includes("Connect") === true)
 const open = roomOverwrites({ everyoneId: "E", ownerId: "O", botId: "B", staffRoleId: null, locked: false, hidden: false, chatLocked: false, trusted: [], blocked: [] });
 check("an open room adds nothing for everyone", !open.find((o) => o.id === "E")?.deny.length);
 check("no staff role: no entry for it", open.every((o) => o.id !== "S"));
+
+// Boards saved with an earlier default emoji show today's.
+{
+    const d = defaultTvControls().items;
+    const up = resolveTvControls({ items: { rename: { label: "Rename", emoji: "✏️" }, lock: { label: "", emoji: "🔒" }, kick: { label: "Boot", emoji: "👢" }, hide: { label: "Hide", emoji: "🔥" } } }).items;
+    check("old default rename: today's emoji, no label", up.rename.emoji === d.rename.emoji && up.rename.label === "");
+    check("old emoji-only lock: today's emoji", up.lock.emoji === d.lock.emoji);
+    check("own label kept with an old default emoji", up.kick.label === "Boot" && up.kick.emoji === d.kick.emoji);
+    check("own emoji kept", up.hide.emoji === "🔥" && up.hide.label === "Hide");
+}
 
 // Renames: Discord allows 2 per channel every 10 minutes.
 const now = 1_000_000_000;
