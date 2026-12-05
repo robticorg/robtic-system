@@ -55,6 +55,9 @@ check("a saved order is followed", boardLayout({ ...controls, rows: [["lock", "r
 const split = boardLayout({ ...controls, rows: [["rename", "limit", "status", "bitrate", "lock", "hide"]] }, { music: true }).rows;
 check("a saved row of 6 is split: 5, then the 6th starts the next row", split[0]!.length === 5 && split[1]![0] === "hide" && split.every((r) => r.length <= 5));
 check("buttons left out of a saved order still show", boardLayout({ ...controls, rows: [["lock"]] }, { music: true }).rows.flat().includes("trust"));
+const allMenu = { ...controls, display: "menu" as const, items: Object.fromEntries(TV_ACTIONS.map((a) => [a, item(true, "menu")])) as TvControls["items"] };
+check("the menu follows a saved order", boardLayout({ ...allMenu, menu: ["delete", "lock"] }, { music: true }).menu.slice(0, 3).join() === "delete,lock,rename");
+check("default controls use the app's own emojis (except Bring music)", TV_ACTIONS.filter((a) => a !== "music").every((a) => /^<:\w+:\d+>$/.test(defaultTvControls().items[a].emoji)));
 check("default buttons show an emoji, no text", TV_ACTIONS.every((a) => defaultTvControls().items[a].label === "" && defaultTvControls().items[a].emoji !== ""));
 
 // Permissions: the owner and the bot always in; lock = no Connect for everyone, hide = no View, chat = no Send.

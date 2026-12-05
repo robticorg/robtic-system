@@ -3,6 +3,8 @@
 // libs/shared/src/temp-voice.ts); this file holds the rules that need no Discord or database, checked by
 // scripts/temp-voice-check.ts. The bot side is apps/bot/src/features/tempvoice.
 
+import { appEmoji } from "./app-emojis";
+
 export const TV_LIMITS = { hubs: 5, rooms: 50, name: 100, userLimit: 99, delay: 300 } as const;
 
 export const TV_ACTIONS = [
@@ -29,7 +31,7 @@ export const TV_ACTION_NAME: Record<TvAction, string> = {
 
 export type TvButtonStyle = "primary" | "secondary" | "success" | "danger";
 export interface TvControlItem { shown: boolean; label: string; emoji: string; style: TvButtonStyle; description: string; placement?: "button" | "menu" }
-export interface TvControls { display: "buttons" | "menu"; placeholder: string; items: Record<TvAction, TvControlItem>; rows?: TvAction[][] }
+export interface TvControls { display: "buttons" | "menu"; placeholder: string; items: Record<TvAction, TvControlItem>; rows?: TvAction[][]; menu?: TvAction[] }
 
 export interface TvHub {
     id: string;
@@ -117,13 +119,20 @@ export function arrangeRows(buttons: readonly TvAction[], order: readonly (reado
     return out;
 }
 
-/** Which shown controls the board draws: buttons in the server's order (else the dashboard's rows), the rest in one menu. */
+/** Controls in a saved order: the ones it names first, as it names them; the rest after, as they came. */
+export function orderBy(list: readonly TvAction[], order?: readonly TvAction[]): TvAction[] {
+    const o = Array.isArray(order) ? order : [];
+    const rank = (a: TvAction) => { const i = o.indexOf(a); return i < 0 ? o.length + list.indexOf(a) : i; };
+    return [...list].sort((x, y) => rank(x) - rank(y));
+}
+
+/** Which shown controls the board draws: buttons in the server's order (else the dashboard's rows), the rest in one menu (in the server's order too). */
 export function boardLayout(c: TvControls, hub: { music: boolean }): { rows: TvAction[][]; menu: TvAction[] } {
     const use = (a: TvAction) => Boolean(c.items[a]?.shown) && (a !== "music" || hub.music);
     const isButton = (a: TvAction) => placementOf(c, c.items[a]!) === "button";
     return {
         rows: arrangeRows(TV_ACTIONS.filter((a) => use(a) && isButton(a)), Array.isArray(c.rows) ? c.rows : TV_ROWS),
-        menu: TV_ACTIONS.filter((a) => use(a) && !isButton(a)),
+        menu: orderBy(TV_ACTIONS.filter((a) => use(a) && !isButton(a)), c.menu),
     };
 }
 
@@ -166,23 +175,23 @@ export const defaultTvControls = (): TvControls => ({
     display: "buttons",
     placeholder: "Manage your room",
     items: {
-        rename: item("", "✏️", "secondary", "Give the room a new name"),
-        limit: item("", "<:group:1578741523703537664>", "secondary", "How many people can join"),
-        status: item("", "💬", "secondary", "The text under the room’s name"),
-        bitrate: item("", "🎚️", "secondary", "Sound quality"),
-        region: item("", "🌍", "secondary", "Voice server region", false),
-        lock: item("", "🔒", "secondary", "Lock or unlock the room"),
-        hide: item("", "👁️", "secondary", "Hide or show the room"),
-        chat: item("", "💭", "secondary", "Lock or unlock the chat"),
-        trust: item("", "<:usercheck:1578741545371439124>", "success", "Let someone in when locked"),
-        block: item("", "<:userremove:1578741536047374497>", "danger", "Keep someone out"),
-        kick: item("", "<:userminus:1578741555940950067>", "secondary", "Remove someone from the room"),
-        invite: item("", "<:useradd:1578741542947127336>", "primary", "Invite someone in"),
+        rename: item("", appEmoji("edit"), "secondary", "Give the room a new name"),
+        limit: item("", appEmoji("group"), "secondary", "How many people can join"),
+        status: item("", appEmoji("message"), "secondary", "The text under the room’s name"),
+        bitrate: item("", appEmoji("configuration"), "secondary", "Sound quality"),
+        region: item("", appEmoji("location"), "secondary", "Voice server region", false),
+        lock: item("", appEmoji("padlock"), "secondary", "Lock or unlock the room"),
+        hide: item("", appEmoji("hide"), "secondary", "Hide or show the room"),
+        chat: item("", appEmoji("securemessage"), "secondary", "Lock or unlock the chat"),
+        trust: item("", appEmoji("usercheck"), "success", "Let someone in when locked"),
+        block: item("", appEmoji("userremove"), "danger", "Keep someone out"),
+        kick: item("", appEmoji("userminus"), "secondary", "Remove someone from the room"),
+        invite: item("", appEmoji("useradd"), "primary", "Invite someone in"),
         music: item("", "🎵", "primary", "Call a music bot into the room"),
-        claim: item("", "<:user:1578741538035339264>", "secondary", "Take the room when the owner left"),
-        transfer: item("", "<:useredit:1578741554028216391>", "secondary", "Give the room to someone"),
-        delete: item("", "🗑️", "danger", "Delete the room"),
-        reset: item("", "♻️", "secondary", "Forget my saved settings", false),
+        claim: item("", appEmoji("user"), "secondary", "Take the room when the owner left"),
+        transfer: item("", appEmoji("useredit"), "secondary", "Give the room to someone"),
+        delete: item("", appEmoji("trash"), "danger", "Delete the room"),
+        reset: item("", appEmoji("replay"), "secondary", "Forget my saved settings", false),
     },
 });
 
@@ -193,7 +202,8 @@ export function resolveTvControls(raw: unknown): TvControls {
     const items = { ...d.items };
     for (const a of TV_ACTIONS) items[a] = { ...d.items[a], ...((c.items ?? {}) as Partial<Record<TvAction, Partial<TvControlItem>>>)[a] };
     const rows = Array.isArray(c.rows) ? c.rows.filter(Array.isArray).map((r) => r.filter((a): a is TvAction => (TV_ACTIONS as readonly string[]).includes(a))) : undefined;
-    return { display: c.display === "menu" ? "menu" : "buttons", placeholder: typeof c.placeholder === "string" ? c.placeholder : d.placeholder, items, ...(rows ? { rows } : {}) };
+    const menu = Array.isArray(c.menu) ? c.menu.filter((a): a is TvAction => (TV_ACTIONS as readonly string[]).includes(a)) : undefined;
+    return { display: c.display === "menu" ? "menu" : "buttons", placeholder: typeof c.placeholder === "string" ? c.placeholder : d.placeholder, items, ...(rows ? { rows } : {}), ...(menu ? { menu } : {}) };
 }
 
 /** A hub as saved, made safe to use (missing fields get the dashboard's defaults). */
