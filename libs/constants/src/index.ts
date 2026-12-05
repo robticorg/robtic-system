@@ -1,4 +1,5 @@
 export * from "./activity-log";
+export * from "./app-emojis";
 export * from "./admin-config";
 export * from "./ai-thresholds";
 export * from "./allowed-guilds";

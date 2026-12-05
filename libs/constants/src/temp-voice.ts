@@ -3,6 +3,8 @@
 // libs/shared/src/temp-voice.ts); this file holds the rules that need no Discord or database, checked by
 // scripts/temp-voice-check.ts. The bot side is apps/bot/src/features/tempvoice.
 
+import { appEmoji } from "./app-emojis";
+
 export const TV_LIMITS = { hubs: 5, rooms: 50, name: 100, userLimit: 99, delay: 300 } as const;
 
 export const TV_ACTIONS = [
@@ -29,7 +31,7 @@ export const TV_ACTION_NAME: Record<TvAction, string> = {
 
 export type TvButtonStyle = "primary" | "secondary" | "success" | "danger";
 export interface TvControlItem { shown: boolean; label: string; emoji: string; style: TvButtonStyle; description: string; placement?: "button" | "menu" }
-export interface TvControls { display: "buttons" | "menu"; placeholder: string; items: Record<TvAction, TvControlItem> }
+export interface TvControls { display: "buttons" | "menu"; placeholder: string; items: Record<TvAction, TvControlItem>; rows?: TvAction[][]; menu?: TvAction[] }
 
 export interface TvHub {
     id: string;
@@ -95,13 +97,42 @@ export function canUseControl(c: { action: TvAction; userId: string; ownerId: st
 
 const placementOf = (c: TvControls, it: TvControlItem) => it.placement ?? (c.display === "menu" ? "menu" : "button");
 
-/** Which shown controls the board draws: buttons in the dashboard's rows, the rest in one menu. */
+export const TV_ROW_MAX = 5;
+
+/**
+ * Button rows from an order (robtic-discord libs/shared/src/music.ts arrangeRows): only these buttons, each once, at
+ * most 5 a row (a longer row is split); buttons the order leaves out join the last row, or a new one when it's full.
+ */
+export function arrangeRows(buttons: readonly TvAction[], order: readonly (readonly TvAction[])[]): TvAction[][] {
+    const seen = new Set<TvAction>();
+    const out: TvAction[][] = [];
+    for (const r of order) {
+        const row = (Array.isArray(r) ? r : []).filter((a) => buttons.includes(a) && !seen.has(a) && (seen.add(a), true));
+        for (let i = 0; i < row.length; i += TV_ROW_MAX) out.push(row.slice(i, i + TV_ROW_MAX));
+    }
+    for (const a of buttons) {
+        if (seen.has(a)) continue;
+        const last = out[out.length - 1];
+        if (last && last.length < TV_ROW_MAX) last.push(a);
+        else out.push([a]);
+    }
+    return out;
+}
+
+/** Controls in a saved order: the ones it names first, as it names them; the rest after, as they came. */
+export function orderBy(list: readonly TvAction[], order?: readonly TvAction[]): TvAction[] {
+    const o = Array.isArray(order) ? order : [];
+    const rank = (a: TvAction) => { const i = o.indexOf(a); return i < 0 ? o.length + list.indexOf(a) : i; };
+    return [...list].sort((x, y) => rank(x) - rank(y));
+}
+
+/** Which shown controls the board draws: buttons in the server's order (else the dashboard's rows), the rest in one menu (in the server's order too). */
 export function boardLayout(c: TvControls, hub: { music: boolean }): { rows: TvAction[][]; menu: TvAction[] } {
     const use = (a: TvAction) => Boolean(c.items[a]?.shown) && (a !== "music" || hub.music);
     const isButton = (a: TvAction) => placementOf(c, c.items[a]!) === "button";
     return {
-        rows: TV_ROWS.map((r) => r.filter((a) => use(a) && isButton(a))).filter((r) => r.length),
-        menu: TV_ACTIONS.filter((a) => use(a) && !isButton(a)),
+        rows: arrangeRows(TV_ACTIONS.filter((a) => use(a) && isButton(a)), Array.isArray(c.rows) ? c.rows : TV_ROWS),
+        menu: orderBy(TV_ACTIONS.filter((a) => use(a) && !isButton(a)), c.menu),
     };
 }
 
@@ -144,23 +175,23 @@ export const defaultTvControls = (): TvControls => ({
     display: "buttons",
     placeholder: "Manage your room",
     items: {
-        rename: item("Rename", "✏️", "secondary", "Give the room a new name"),
-        limit: item("Limit", "👥", "secondary", "How many people can join"),
-        status: item("Status", "💬", "secondary", "The text under the room’s name"),
-        bitrate: item("Bitrate", "🎚️", "secondary", "Sound quality"),
-        region: item("Region", "🌍", "secondary", "Voice server region", false),
-        lock: item("Lock", "🔒", "secondary", "Lock or unlock the room"),
-        hide: item("Hide", "👁️", "secondary", "Hide or show the room"),
-        chat: item("Chat", "💭", "secondary", "Lock or unlock the chat"),
-        trust: item("Trust", "✅", "success", "Let someone in when locked"),
-        block: item("Block", "⛔", "danger", "Keep someone out"),
-        kick: item("Kick", "👢", "secondary", "Remove someone from the room"),
-        invite: item("Invite", "📨", "primary", "Invite someone in"),
-        music: item("Bring music", "🎵", "primary", "Call a music bot into the room"),
-        claim: item("Claim", "👑", "secondary", "Take the room when the owner left"),
-        transfer: item("Transfer", "🔁", "secondary", "Give the room to someone"),
-        delete: item("Delete", "🗑️", "danger", "Delete the room"),
-        reset: item("Reset", "♻️", "secondary", "Forget my saved settings", false),
+        rename: item("", appEmoji("edit"), "secondary", "Give the room a new name"),
+        limit: item("", appEmoji("group"), "secondary", "How many people can join"),
+        status: item("", appEmoji("message"), "secondary", "The text under the room’s name"),
+        bitrate: item("", appEmoji("configuration"), "secondary", "Sound quality"),
+        region: item("", appEmoji("location"), "secondary", "Voice server region", false),
+        lock: item("", appEmoji("padlock"), "secondary", "Lock or unlock the room"),
+        hide: item("", appEmoji("hide"), "secondary", "Hide or show the room"),
+        chat: item("", appEmoji("securemessage"), "secondary", "Lock or unlock the chat"),
+        trust: item("", appEmoji("usercheck"), "success", "Let someone in when locked"),
+        block: item("", appEmoji("userremove"), "danger", "Keep someone out"),
+        kick: item("", appEmoji("userminus"), "secondary", "Remove someone from the room"),
+        invite: item("", appEmoji("useradd"), "primary", "Invite someone in"),
+        music: item("", "🎵", "primary", "Call a music bot into the room"),
+        claim: item("", appEmoji("user"), "secondary", "Take the room when the owner left"),
+        transfer: item("", appEmoji("useredit"), "secondary", "Give the room to someone"),
+        delete: item("", appEmoji("trash"), "danger", "Delete the room"),
+        reset: item("", appEmoji("replay"), "secondary", "Forget my saved settings", false),
     },
 });
 
@@ -170,7 +201,9 @@ export function resolveTvControls(raw: unknown): TvControls {
     const c = (raw ?? {}) as Partial<TvControls>;
     const items = { ...d.items };
     for (const a of TV_ACTIONS) items[a] = { ...d.items[a], ...((c.items ?? {}) as Partial<Record<TvAction, Partial<TvControlItem>>>)[a] };
-    return { display: c.display === "menu" ? "menu" : "buttons", placeholder: typeof c.placeholder === "string" ? c.placeholder : d.placeholder, items };
+    const rows = Array.isArray(c.rows) ? c.rows.filter(Array.isArray).map((r) => r.filter((a): a is TvAction => (TV_ACTIONS as readonly string[]).includes(a))) : undefined;
+    const menu = Array.isArray(c.menu) ? c.menu.filter((a): a is TvAction => (TV_ACTIONS as readonly string[]).includes(a)) : undefined;
+    return { display: c.display === "menu" ? "menu" : "buttons", placeholder: typeof c.placeholder === "string" ? c.placeholder : d.placeholder, items, ...(rows ? { rows } : {}), ...(menu ? { menu } : {}) };
 }
 
 /** A hub as saved, made safe to use (missing fields get the dashboard's defaults). */

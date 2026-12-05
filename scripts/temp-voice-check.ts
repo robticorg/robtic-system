@@ -5,7 +5,7 @@
  */
 import "./_english";
 import {
-    boardLayout, canUseControl, nameProblem, nextRoomNumber, renameWaitMs, roomName, roomOverwrites, TV_ACTIONS, TV_ROWS, type TvControls,
+    boardLayout, canUseControl, nameProblem, nextRoomNumber, renameWaitMs, roomName, roomOverwrites, defaultTvControls, TV_ACTIONS, TV_ROWS, type TvControls,
 } from "@constants/temp-voice";
 
 let failures = 0;
@@ -51,6 +51,14 @@ check("a control placed in the menu goes there", l.menu.includes("kick") && !l.r
 check("rows hold at most 5", l.rows.every((r) => r.length <= 5));
 check("Bring music hides when the hub doesn't allow it", !boardLayout(controls, { music: false }).rows.flat().includes("music"));
 check("old saves without placement follow display", boardLayout({ ...controls, display: "menu", items: { ...controls.items, kick: item() } }, { music: true }).rows.length === 0);
+check("a saved order is followed", boardLayout({ ...controls, rows: [["lock", "rename"]] }, { music: true }).rows[0]!.slice(0, 2).join() === "lock,rename");
+const split = boardLayout({ ...controls, rows: [["rename", "limit", "status", "bitrate", "lock", "hide"]] }, { music: true }).rows;
+check("a saved row of 6 is split: 5, then the 6th starts the next row", split[0]!.length === 5 && split[1]![0] === "hide" && split.every((r) => r.length <= 5));
+check("buttons left out of a saved order still show", boardLayout({ ...controls, rows: [["lock"]] }, { music: true }).rows.flat().includes("trust"));
+const allMenu = { ...controls, display: "menu" as const, items: Object.fromEntries(TV_ACTIONS.map((a) => [a, item(true, "menu")])) as TvControls["items"] };
+check("the menu follows a saved order", boardLayout({ ...allMenu, menu: ["delete", "lock"] }, { music: true }).menu.slice(0, 3).join() === "delete,lock,rename");
+check("default controls use the app's own emojis (except Bring music)", TV_ACTIONS.filter((a) => a !== "music").every((a) => /^<:\w+:\d+>$/.test(defaultTvControls().items[a].emoji)));
+check("default buttons show an emoji, no text", TV_ACTIONS.every((a) => defaultTvControls().items[a].label === "" && defaultTvControls().items[a].emoji !== ""));
 
 // Permissions: the owner and the bot always in; lock = no Connect for everyone, hide = no View, chat = no Send.
 const ow = roomOverwrites({ everyoneId: "E", ownerId: "O", botId: "B", staffRoleId: "S", locked: true, hidden: false, chatLocked: true, trusted: ["T"], blocked: ["X"] });
