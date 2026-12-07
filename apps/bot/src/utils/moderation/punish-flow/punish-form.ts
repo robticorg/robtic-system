@@ -64,7 +64,7 @@ export async function openPunishForm(interaction: UserContextMenuCommandInteract
     modal.addLabelComponents(
         new LabelBuilder()
             .setLabel(L("Reason", "السبب"))
-            .setDescription(L("Type the reason, or a reason key from /reason list", "اكتب السبب، أو مفتاح سبب من /reason list"))
+            .setDescription(L("Type the reason, or a reason key from the dashboard", "اكتب السبب، أو مفتاح سبب من لوحة التحكم"))
             .setTextInputComponent(text("reason", TextInputStyle.Paragraph, true)),
     );
     if (type === "mute") {

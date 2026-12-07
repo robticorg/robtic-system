@@ -1,4 +1,3 @@
-import { ChannelType } from "discord.js";
 import { defineFeature } from "@typings/feature";
 
 const USER_OPTION = { name: "user", description: "Member to check (defaults to yourself)", type: "user" } as const;
@@ -32,22 +31,6 @@ export const invitesFeature = defineFeature({
             access: "general",
             category: "Activity",
             options: [USER_OPTION],
-        },
-        {
-            name: "invites-config",
-            description: "Configure invite tracking",
-            scope: "guild",
-            access: "admin",
-            category: "Configuration",
-            subcommands: [
-                {
-                    name: "channel",
-                    description: "Where each join is announced (leave empty to stop announcing)",
-                    options: [
-                        { name: "channel", description: "Announcement channel", type: "channel", channelTypes: [ChannelType.GuildText] },
-                    ],
-                },
-            ],
         },
     ],
     events: ["clientReady", "guildCreate", "guildDelete", "guildMemberAdd", "guildMemberRemove", "channelCreate", "channelDelete", "messageCreate"],

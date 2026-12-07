@@ -84,8 +84,7 @@ const check = (name: string, ok: boolean, detail = "") => {
 // Manifest.
 {
     const names: string[] = invitesFeature.commands.map(c => c.name);
-    check("commands: /invites, /invited, /invites-config", ["invites", "invited", "invites-config"].every(n => names.includes(n)));
-    check("/invites-config is admin-only", invitesFeature.commands.find(c => c.name === "invites-config")?.access === "admin");
+    check("commands: /invites and /invited only (the channel is set on the dashboard)", names.length === 2 && ["invites", "invited"].every(n => names.includes(n)));
 }
 
 // Leave announcements — the exact wording asked for.

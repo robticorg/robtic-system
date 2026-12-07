@@ -183,19 +183,14 @@ if (points) {
     check("shortcut splits into command + subcommand", name === "points" && subPath === "balance", `${name} / ${subPath}`);
 }
 
-// 8. `/profile` grew subcommands (`view`, `config`), but `!profile` must still show a profile.
+// 8. `/profile [user]` is one command again (the bot's own profile moved to the dashboard): `!profile` shows a profile.
 const profile = loaded.find(entry => entry.json.name === "profile");
 check("profile command is loaded", Boolean(profile));
 if (profile) {
     const message = { author: { id: "1" }, member: null, guild: null, guildId: "1", channel: null } as any;
-    const subOf = async (args: string) => {
-        const { interaction, error } = await buildPrefixInteraction(message, {} as any, profile.config, args, "!");
-        return error ?? interaction!.options.getSubcommand(false);
-    };
-    for (const [args, want] of [["", "view"], ["view", "view"], ["config", "config"]] as const) {
-        const got = await subOf(args);
-        check(`\`!profile ${args}\` runs \`${want}\``, got === want, String(got));
-    }
+    const { interaction, error } = await buildPrefixInteraction(message, {} as any, profile.config, "", "!");
+    check("`!profile` runs with no arguments", !error && Boolean(interaction), String(error));
+    check("`/profile` has no subcommands", !(profile.json as { options?: { type: number }[] }).options?.some(o => o.type === 1 || o.type === 2));
 }
 
 console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) failed.`);

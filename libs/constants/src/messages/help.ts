@@ -129,7 +129,7 @@ export const MODERATION_HELP = bilingual({
         { name: "Jail", value: ["`/jail add @user <reason> [permanent] [duration]`: jail someone (case, level and timeout)", "`/jail remove @user <case>`: release (keeps the level)", "`/jail appeal @user <case>`: appeal (takes the level points back)", "`/jail list @user`: every jail case"].join("\n") },
         { name: "Server actions", value: ["`/ban @user [reason]`: ban from the server", "`/unban <user id> [reason]`: lift a ban", "`/kick @user [reason]`: kick from the server"].join("\n") },
         { name: "Roles", value: ["`/roles`: every role on the server", "`/role give @user <role>`: give a role", "`/role remove @user <role>`: take a role away", "`/role multiple <add|remove> <humans|bots|both> <role> [with] [without]`: one role for many members at once", "Roles at or above your own highest role can't be handed out."].join("\n") },
-        { name: "Reasons", value: ["`/reason create <type>`: add a punishment reason (Manager+)", "`/reason remove <key>`: remove one (Manager+)", "`/reason list`: every reason"].join("\n") },
+        { name: "Reasons", value: "Punishment reasons are set on the dashboard: robtic.org/discord → Moderation." },
         { name: "Punishment levels", value: ["Each punishment adds to a member's level:", "• **Warn** +5 · **Mute** +10 · **Ban** +20", "", "**At level:** `20` warning role · `40` final warning role · `60` auto mute · `80` temporary ban · `100` permanent ban", "", "Junior moderators' punishments go to a senior for approval."].join("\n") },
     ],
 }, {
@@ -140,7 +140,7 @@ export const MODERATION_HELP = bilingual({
         { name: "السجن", value: ["`/jail add @عضو <السبب> [دائم] [المدة]`: سجن عضو (حالة ومستوى وتايم أوت)", "`/jail remove @عضو <الحالة>`: إطلاق (المستوى يبقى)", "`/jail appeal @عضو <الحالة>`: استئناف (يرجع نقاط المستوى)", "`/jail list @عضو`: كل حالات السجن"].join("\n") },
         { name: "إجراءات السيرفر", value: ["`/ban @عضو [السبب]`: باند من السيرفر", "`/unban <آيدي> [السبب]`: فك الباند", "`/kick @عضو [السبب]`: طرد من السيرفر"].join("\n") },
         { name: "الرتب", value: ["`/roles`: كل رتب السيرفر", "`/role give @عضو <رتبة>`: إعطاء رتبة", "`/role remove @عضو <رتبة>`: سحب رتبة", "`/role multiple <add|remove> <humans|bots|both> <رتبة> [with] [without]`: رتبة لعدة أعضاء دفعة وحدة", "ما تقدر تعطي رتبة أعلى من رتبتك أو تساويها."].join("\n") },
-        { name: "الأسباب", value: ["`/reason create <النوع>`: إضافة سبب عقوبة (Manager+)", "`/reason remove <المفتاح>`: حذف سبب (Manager+)", "`/reason list`: كل الأسباب"].join("\n") },
+        { name: "الأسباب", value: "أسباب العقوبات تُضبط من لوحة التحكم: robtic.org/discord ← الإشراف." },
         { name: "مستويات العقوبة", value: ["كل عقوبة تزيد مستوى العضو:", "• **تحذير** +5 · **ميوت** +10 · **باند** +20", "", "**عند المستوى:** `20` رتبة تحذير · `40` رتبة إنذار نهائي · `60` ميوت تلقائي · `80` باند مؤقت · `100` باند دائم", "", "عقوبات المشرفين الجدد تروح لمشرف أعلى للموافقة."].join("\n") },
     ],
 });

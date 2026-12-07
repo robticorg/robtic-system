@@ -73,9 +73,7 @@ await (async () => {
 
 // Manifest.
 {
-    const music = musicFeature.commands.find(c => c.name === "music")!;
-    check("/music list", music.subcommands.some(x => x.name === "list"));
-    check("server admins only", musicFeature.commands.every(c => c.access === "admin"));
+    check("no slash commands (music bots are managed on the dashboard)", musicFeature.commands.length === 0);
 }
 
 // Voice runtime: what @discordjs/voice can find for encryption, Opus and DAVE.
