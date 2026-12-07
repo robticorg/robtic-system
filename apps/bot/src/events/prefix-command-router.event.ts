@@ -6,7 +6,6 @@ import { checkCommandChannel, whereToUse } from "../utils/command-channel";
 import { ServerConfigRepository, PunishConfigRepository } from "@database/repositories";
 import { parsePrefixCommand, runPrefixShortcut } from "../utils/prefix";
 import { getUserLang, t } from "../utils/lang";
-import { isCompetitionCommand } from "@bot/features/competition/lib/main-bot-guard"; // TEMP competition bot
 import { aiQuestionOf } from "@bot/features/ai/question";
 
 const PUNISH_SHORTCUT_COMMANDS = new Set(["jail", "mute", "warn", "warnings"]);
@@ -53,7 +52,6 @@ export default {
         if (await aiQuestionOf(message)) return;
 
         const { commandName, argString } = parsed;
-        if (isCompetitionCommand(message.guild.id, commandName)) return; // TEMP: the competition bot answers these
 
         const command = client.commands.get(commandName);
         const messageCommand = client.messageCommands.get(commandName);
