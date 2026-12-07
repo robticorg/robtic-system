@@ -7,7 +7,13 @@ export default {
     name: Events.GuildMemberAdd,
 
     async execute(member: GuildMember) {
-        if (member.user.bot) return;
+        if (member.user.bot) {
+            // Dashboard → General → Bots: the role every bot gets when it joins.
+            const config = await ServerConfigRepository.find(member.guild.id);
+            const botRole = config?.roles?.bots ? member.guild.roles.cache.get(config.roles.bots) : null;
+            if (botRole) await member.roles.add(botRole).catch(() => {});
+            return;
+        }
 
         // The server's own welcome (dashboard → Welcome), if it turned one on.
         void sendWelcome(member, "join");
@@ -27,10 +33,6 @@ export default {
             });
         }
 
-        if (role) {
-            await member.roles.add(role);
-        } else {
-            console.log("Members role not configured — use /set-role type:members");
-        }
+        if (role) await member.roles.add(role).catch(() => {});
     }
 };

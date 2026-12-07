@@ -31,7 +31,11 @@ function commandCharacterCount(node: unknown): number {
 }
 
 /**
- * Serialises every loaded command, whatever its scope, into the one list published on the bot.
+ * Serialises the loaded commands into the one list published on the bot.
+ *
+ * Super-user commands (`scope: "admin"`: /system, /whitelist, /set-log-guild) are left out: published globally they
+ * showed in every server's picker and refused everyone else. They stay loaded, so super users run them as text
+ * commands (`!system status`, `!whitelist add @user`).
  *
  * A command whose builder throws is skipped with an error rather than aborting the batch, so one
  * malformed command cannot take every other command offline.
@@ -40,6 +44,7 @@ export function buildCommandPayload(commands: Collection<string, CommandConfig>,
     const payload: object[] = [];
 
     for (const [name, command] of commands) {
+        if (command.scope === "admin") continue;
         try {
             const json = command.data.toJSON();
 

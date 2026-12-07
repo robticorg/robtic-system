@@ -55,8 +55,8 @@ const rest = {
 };
 
 const ok = await publishCommands(rest as never, APP, commands as never, "test" as never);
-check("every command, admin scope included, is registered on the bot (global)",
-    JSON.stringify(puts.get("global")) === JSON.stringify(["level", "system"]));
+check("every command is registered on the bot (global), except super-user ones (text commands only)",
+    JSON.stringify(puts.get("global")) === JSON.stringify(["level"]));
 check("no command is registered on a guild", [...puts].every(([route, names]) => route === "global" || names.length === 0));
 check("old per-server copies cleared, the old admin server included (no duplicates in the picker)",
     JSON.stringify(puts.get(JOINED)) === "[]" && JSON.stringify(puts.get(ADMIN)) === "[]");
@@ -66,7 +66,7 @@ puts.clear();
 process.env.COMMAND_GUILD_ID = JOINED;
 await publishCommands(rest as never, APP, commands as never, "test" as never);
 check("COMMAND_GUILD_ID no longer moves commands onto a guild",
-    JSON.stringify(puts.get("global")) === JSON.stringify(["level", "system"]) && !puts.has(JOINED));
+    JSON.stringify(puts.get("global")) === JSON.stringify(["level"]) && !puts.has(JOINED));
 delete process.env.COMMAND_GUILD_ID;
 check("after the one-time cleanup a publish is a single request to the bot — no guild is touched",
     puts.size === 1 && puts.has("global"));

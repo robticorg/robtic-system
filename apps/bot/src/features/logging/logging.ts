@@ -14,14 +14,6 @@ export const loggingFeature = defineFeature({
     key: "logging",
     description: "Log channel routing",
     activation: "default-on",
-    commands: [
-        {
-            name: "setup-log",
-            description: "Configure a global log channel",
-            scope: "guild",
-            category: "Configuration",
-            requiredPermission: 100,
-        },
-    ],
+    commands: [],
     components: ["logging"],
 });

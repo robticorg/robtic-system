@@ -12,18 +12,7 @@ export const musicFeature = defineFeature({
     key: "music",
     description: "Music bots: /music list (added on the Robtic Voice dashboard)",
     activation: "default-on",
-    commands: [
-        {
-            name: "music",
-            description: "Music bots for this server",
-            scope: "guild",
-            access: "admin",
-            category: "Music",
-            subcommands: [
-                { name: "list", description: "Every music bot on this server" },
-            ],
-        },
-    ],
+    commands: [],
     events: ["clientReady", "guildMemberAdd"],
     components: ["music"],
 });

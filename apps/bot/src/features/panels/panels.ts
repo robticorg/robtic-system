@@ -11,27 +11,6 @@ export const panelsFeature = defineFeature({
     key: "panels",
     description: "Reusable message panels",
     activation: "default-on",
-    commands: [
-        {
-            name: "panels",
-            description: "Send, list, or delete server panels",
-            scope: "guild",
-            access: "admin",
-            category: "Configuration",
-            subcommands: [
-                { name: "list", description: "List every available panel" },
-                {
-                    name: "send",
-                    description: "Send a panel to this channel",
-                    options: [{ name: "panel", description: "Panel to send", type: "string", required: true, autocomplete: true }],
-                },
-                {
-                    name: "delete",
-                    description: "Delete a previously sent panel",
-                    options: [{ name: "panel_message", description: "Panel message to delete", type: "string", required: true, autocomplete: true }],
-                },
-            ],
-        },
-    ],
+    commands: [],
     components: ["panel"],
 });

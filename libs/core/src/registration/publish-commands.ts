@@ -6,10 +6,9 @@ import { buildCommandPayload } from "./build-command-payload";
 import { putCommandRoute } from "./put-command-route";
 
 /**
- * Publishes the slash commands — every one of them, admin scope included — **on the bot itself**
- * (global commands), so every server the bot is added to already has them. Nothing is registered
- * on a guild. Admin-scope commands are visible everywhere but still run for super users only
- * (see `checkPermissions`).
+ * Publishes the slash commands **on the bot itself** (global commands), so every server the bot is
+ * added to already has them. Nothing is registered on a guild. Super-user (admin-scope) commands are
+ * not published: they run as text commands only (see `buildCommandPayload`).
  *
  * One publish is one request: the bot's global list is replaced, and Discord updates every server
  * from it. It runs once per bot start (and from the deploy workflow on every update).
