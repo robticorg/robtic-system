@@ -13,9 +13,9 @@
 #             the host join it.
 #   internal (this stack) — service-to-service calls and outbound internet (Discord).
 # MongoDB and Redis run on the database VM (192.168.1.120) and are reached by LAN IP.
-# The HTTP APIs publish the same host ports the old server did (8788 staff points,
-# 3002 Minecraft, 8787 guard), so callers on the LAN keep working. Services inside this stack still
-# call each other by container name over `internal`.
+# The HTTP APIs publish the same host ports the old server did (3002 Minecraft, 8787 guard), so callers on the LAN
+# keep working. Robtic Staff's internal API (8788) is not published: only robtic-system and robtic-ticket call it, by
+# container name over `internal`, with connector keys (admin console → Vault → Connectors).
 
 name: robtic-bots
 
@@ -29,7 +29,7 @@ x-logging: &logging
 # CMD), the queue workers and the Invites API — the same code with a different start command.
 # The Vault (robtic-system) holds MONGODB_URI, REDIS_URL (required, never empty: without it each Gateway skips the
 # leadership lock and the primary and standby would both log in), INTERNAL_API_TOKEN, BOT_OWNER_ID,
-# STAFF_POINTS_API_TOKEN and the admin console's bot-settings database (ROBTIC_CONFIG_MONGO_URI, ROBTIC_CONFIG_KEY).
+# STAFF_CONNECTOR_SECRET (its connector key for Robtic Staff) and the admin console's bot-settings database (ROBTIC_CONFIG_MONGO_URI, ROBTIC_CONFIG_KEY).
 # Audit log: AUDIT_MONGODB_URI (the audit_writer login for the robtic_audit database). Unset → events wait in the Redis stream.
 x-vault: &vault
   entrypoint: ["/vault/vault-run", "/usr/local/bin/docker-entrypoint.sh"]
@@ -166,8 +166,8 @@ services:
       retries: 3
       start_period: 20s
 
-  # Staff bot (robtic-staff). Its points API (:8788) is called only by robtic-system and the
-  # workers, so it stays on `internal`.
+  # Staff bot (robtic-staff). Its internal API (:8788) is called only by robtic-system and robtic-ticket, signed with
+  # connector keys, so it stays on `internal` and publishes no host port.
   robtic-staff:
     <<: *vault
     image: ghcr.io/robticorg/robtic-staff:${STAFF_IMAGE_TAG:-production}
@@ -178,8 +178,8 @@ services:
     stop_grace_period: 30s
     logging: *logging
     # The Vault (robtic-staff): MONGODB_URI, MONGODB_DB, STAFF_TIMEZONE, LOG_LEVEL, DISCORD_APP_ID, DISCORD_GUILD_ID,
-    # DISCORD_DEV_GUILD_ID, PREFIX, FAST_ACCESS_PREFIX, MODMAIL_CASE_PREFIX, BOT_OWNER_ID, INTERNAL_API_TOKEN and the
-    # admin console's bot-settings database. The app reads several with `??`, where an empty string is a value: an
+    # DISCORD_DEV_GUILD_ID, PREFIX, FAST_ACCESS_PREFIX, MODMAIL_CASE_PREFIX, BOT_OWNER_ID, CONNECTOR_SYSTEM_SECRET and
+    # CONNECTOR_TICKET_SECRET (Vault → Connectors) and the admin console's bot-settings database. The app reads several with `??`, where an empty string is a value: an
     # empty STAFF_TIMEZONE fails startup.
     environment:
       NODE_ENV: production
@@ -189,8 +189,6 @@ services:
       INTERNAL_API_PORT: "8788"
       # Robtic Bot Log (robticorg/robtic-bot-log): joins/leaves; the key is ROBTIC_BOT_LOG_KEY in this bot's Vault app.
       ROBTIC_BOT_LOG_URL: http://robtic-bot-log:3400
-    ports:
-      - "8788:8788"
     networks: [internal]
     healthcheck:
       test: ["CMD", "bun", "-e", "await fetch('http://127.0.0.1:8788/internal/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -210,7 +208,7 @@ services:
     restart: unless-stopped
     stop_grace_period: 30s
     logging: *logging
-    # The Vault (robtic-ticket): R2 for transcript pictures, TRANSCRIPT_BASE_URL, STAFF_POINTS_API_TOKEN and the admin
+    # The Vault (robtic-ticket): R2 for transcript pictures, TRANSCRIPT_BASE_URL, STAFF_CONNECTOR_SECRET (Vault → Connectors) and the admin
     # console's bot-settings database.
     environment:
       NODE_ENV: production
