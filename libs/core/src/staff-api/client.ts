@@ -1,24 +1,40 @@
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { Logger } from "@logger";
 
 /**
  * The internal staff API (the staff bot on the host): one place for its address and auth, shared
  * by staff points (Gateway inline path and the worker) and the `?roles` panel.
  *
- * The bot runs in a Docker container, where 127.0.0.1 is the container itself — so the default is
- * the host's LAN address. Override with STAFF_POINTS_API_URL (e.g. a Compose service name).
+ * Reached by its service name on the bots' own network (never a published host port). Override with
+ * STAFF_POINTS_API_URL.
  */
-const DEFAULT_API_URL = "http://192.168.1.146:8788";
+const DEFAULT_API_URL = "http://robtic-staff:8788";
 const CTX = "staff-api";
+/** This bot's name to Robtic Staff (its key there is CONNECTOR_SYSTEM_SECRET). */
+const CALLER = "system";
 
 export function staffApiUrl(path: string): string {
     return `${(process.env.STAFF_POINTS_API_URL || DEFAULT_API_URL).replace(/\/+$/, "")}${path}`;
 }
 
-export function staffApiHeaders(): Record<string, string> {
-    const token = process.env.STAFF_POINTS_API_TOKEN;
+/**
+ * Headers for a call to Robtic Staff, signed with this bot's connector key (STAFF_CONNECTOR_SECRET, from the admin
+ * console's Vault → Connectors; Staff checks it against CONNECTOR_SYSTEM_SECRET). The secret is never sent: the
+ * signature covers the caller, a timestamp, a one-time nonce, the method, the path with its query and the body.
+ */
+export function staffApiHeaders(method: string, url: string, body = ""): Record<string, string> {
+    const secret = process.env.STAFF_CONNECTOR_SECRET?.trim();
+    if (!secret) Logger.warn("STAFF_CONNECTOR_SECRET is not set: Robtic Staff will refuse this call", CTX);
+    const u = new URL(url);
+    const timestamp = String(Date.now());
+    const nonce = randomBytes(16).toString("hex");
+    const signed = ["v1", CALLER, timestamp, nonce, method.toUpperCase(), u.pathname + u.search, createHash("sha256").update(body).digest("hex")].join("\n");
     return {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        "x-robtic-connector": CALLER,
+        "x-robtic-timestamp": timestamp,
+        "x-robtic-nonce": nonce,
+        "x-robtic-signature": `v1=${createHmac("sha256", secret ?? "").update(signed).digest("hex")}`,
     };
 }
 
@@ -44,18 +60,20 @@ export async function getStaffRoles(guildId: string, roleIds: readonly string[])
     const result = new Map<string, StaffRoleInfo>();
     try {
         for (let i = 0; i < roleIds.length; i += BATCH) {
-            const res = await fetch(staffApiUrl("/internal/staff/role"), {
+            const url = staffApiUrl("/internal/staff/role");
+            const body = JSON.stringify({ guildId, roleIds: roleIds.slice(i, i + BATCH) });
+            const res = await fetch(url, {
                 method: "POST",
-                headers: staffApiHeaders(),
-                body: JSON.stringify({ guildId, roleIds: roleIds.slice(i, i + BATCH) }),
+                headers: staffApiHeaders("POST", url, body),
+                body,
                 signal: AbortSignal.timeout(5_000),
             });
             if (!res.ok) {
                 Logger.warn(`${res.status} from /internal/staff/role: ${await res.text().catch(() => "")}`, CTX);
                 return null;
             }
-            const body = await res.json() as { results?: StaffRoleInfo[] };
-            for (const row of body.results ?? []) result.set(row.roleId, row);
+            const answer = await res.json() as { results?: StaffRoleInfo[] };
+            for (const row of answer.results ?? []) result.set(row.roleId, row);
         }
         return result;
     } catch (err) {

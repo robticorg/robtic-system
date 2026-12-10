@@ -57,18 +57,20 @@ export class StaffApiRejected extends Error {
  * Throws on a timeout, network error or 5xx (retry), or `StaffApiRejected` on any other 4xx (don't).
  */
 export async function sendMessageMilestone(guildId: string, userId: string, messageCount: number): Promise<"sent" | "not-staff"> {
-    const res = await fetch(staffApiUrl("/internal/staff/points"), {
+    const url = staffApiUrl("/internal/staff/points");
+    const body = JSON.stringify({
+        guildId,
+        userId,
+        amount: 1,
+        reason: `Reached ${messageCount} messages`,
+        // One of the API's known point transaction types ("msg", "ticket", …).
+        type: "msg",
+        idempotencyKey: `messages:${guildId}:${userId}:${messageCount}`,
+    });
+    const res = await fetch(url, {
         method: "POST",
-        headers: staffApiHeaders(),
-        body: JSON.stringify({
-            guildId,
-            userId,
-            amount: 1,
-            reason: `Reached ${messageCount} messages`,
-            // One of the API's known point transaction types ("msg", "ticket", …).
-            type: "msg",
-            idempotencyKey: `messages:${guildId}:${userId}:${messageCount}`,
-        }),
+        headers: staffApiHeaders("POST", url, body),
+        body,
         signal: AbortSignal.timeout(5_000),
     });
 
