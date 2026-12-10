@@ -1,13 +1,13 @@
 import { EmbedBuilder, type User } from "discord.js";
 import { COLORS } from "@constants";
-import { invitesBackend } from "../functions/invites-backend";
-import { formatBonusPercent, plural } from "./invite-format";
+import { getInviteStats } from "@core/invites";
+import { plural } from "./invite-format";
 
 import { L } from "@utils";
 /** The `/invites` card — also what a bare `invites @user` in a ticket channel replies with. */
-export async function buildInvitesEmbed(guildId: string, guildName: string, viewerId: string, target: User, requestId?: string): Promise<EmbedBuilder> {
+export async function buildInvitesEmbed(guildId: string, guildName: string, viewerId: string, target: User): Promise<EmbedBuilder> {
     const self = target.id === viewerId;
-    const stats = await invitesBackend.stats(guildId, target.id, requestId);
+    const stats = await getInviteStats(guildId, target.id);
 
     return new EmbedBuilder()
         .setColor(COLORS.default)
@@ -20,7 +20,6 @@ export async function buildInvitesEmbed(guildId: string, guildName: string, view
             L(`**${stats.joins}** Joins`, `**${stats.joins}** دخول`),
             L(`**${stats.leaves}** Leaves`, `**${stats.leaves}** خروج`),
             L(`**${stats.fakes}** Fake`, `**${stats.fakes}** وهمي`),
-            L(`**${formatBonusPercent(stats.bonusBp)}** Bonus`, `**${formatBonusPercent(stats.bonusBp)}** زيادة`),
             L(`**${plural(stats.recentJoins, "invite")}** this week`, `**${plural(stats.recentJoins, "invite")}** هذا الأسبوع`),
         ].join("\n"))
         .setFooter({

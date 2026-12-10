@@ -8,11 +8,9 @@ import {
 } from "discord.js";
 import type { BotClient } from "@core/bot-client";
 import { COLORS, CHECK_MESSAGES, CHECK_RESULT_LIMIT } from "@constants";
-import { ActivityRepository, StreakRepository } from "@database/repositories";
-import { isGuildOperator, isStaff } from "@bot/utils/access";
-import { getStaffActivity, getSupportStats } from "@bot/utils/staff-activity";
+import { StreakRepository } from "@database/repositories";
+import { isGuildOperator } from "@bot/utils/access";
 
-import { L } from "@utils";
 /** Administrators (and whitelisted super users, via isGuildOperator) may run bulk member lookups. */
 function isAllowed(member: GuildMember): boolean {
     return isGuildOperator(member) || member.permissions.has(PermissionFlagsBits.Administrator);
@@ -33,14 +31,6 @@ export default {
                         .setRequired(true)
                         .setMinValue(1)
                 )
-        )
-        .addSubcommand(sub =>
-            sub.setName("staff")
-                .setDescription("Staff activity report built from the stored staff data")
-                .addUserOption(opt =>
-                    opt.setName("user")
-                        .setDescription("One staff member to inspect; omit for the full overview")
-                )
         ),
 
     async run(interaction: ChatInputCommandInteraction, _client: BotClient) {
@@ -55,16 +45,7 @@ export default {
             return;
         }
 
-        const subcommand = interaction.options.getSubcommand();
-
-        if (subcommand === "streak") {
-            await runStreakCheck(interaction, interaction.guildId);
-            return;
-        }
-
-        if (subcommand === "staff") {
-            await runStaffCheck(interaction, interaction.guildId);
-        }
+        await runStreakCheck(interaction, interaction.guildId);
     },
 };
 
@@ -98,81 +79,6 @@ async function runStreakCheck(interaction: ChatInputCommandInteraction, guildId:
         .setTitle(CHECK_MESSAGES.streakTitle(value))
         .setDescription(description)
         .setColor(COLORS.activity)
-        .setTimestamp();
-
-    await interaction.editReply({ embeds: [embed] });
-}
-
-async function runStaffCheck(interaction: ChatInputCommandInteraction, guildId: string): Promise<void> {
-    const targetUser = interaction.options.getUser("user");
-
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
-    if (targetUser) {
-        await runStaffUserCheck(interaction, guildId, targetUser.id, targetUser.username);
-        return;
-    }
-
-    const records = await ActivityRepository.getStaffActivityOverview(guildId, CHECK_RESULT_LIMIT);
-
-    if (records.length === 0) {
-        await interaction.editReply({
-            embeds: [new EmbedBuilder().setColor(COLORS.info).setDescription(CHECK_MESSAGES.staffNone)],
-        });
-        return;
-    }
-
-    const lines = records.map((record, index) =>
-        CHECK_MESSAGES.staffLine(index + 1, record.discordId, record.totalStaffPoints, record.staff),
-    );
-
-    const embed = new EmbedBuilder()
-        .setTitle(CHECK_MESSAGES.staffTitle)
-        .setDescription(`${CHECK_MESSAGES.staffSummary(records.length)}\n\n${lines.join("\n")}`.slice(0, 4096))
-        .setColor(COLORS.default)
-        .setFooter({ text: CHECK_MESSAGES.staffLegend })
-        .setTimestamp();
-
-    await interaction.editReply({ embeds: [embed] });
-}
-
-async function runStaffUserCheck(
-    interaction: ChatInputCommandInteraction,
-    guildId: string,
-    targetId: string,
-    username: string,
-): Promise<void> {
-    const guildMember = interaction.guild?.members.cache.get(targetId)
-        ?? await interaction.guild?.members.fetch(targetId).catch(() => null);
-
-    if (!guildMember) {
-        await interaction.editReply({ content: CHECK_MESSAGES.staffMemberNotFound });
-        return;
-    }
-
-    if (!(await isStaff(guildMember))) {
-        await interaction.editReply({ content: CHECK_MESSAGES.staffNotStaff(targetId) });
-        return;
-    }
-
-    const staffData = await getStaffActivity(targetId, guildId);
-    const supportStats = await getSupportStats(targetId);
-    const avgResponse = supportStats.avgResponseMs > 0 ? `${Math.round(supportStats.avgResponseMs / 1000)}s` : L("N/A", "غير متوفر");
-
-    const embed = new EmbedBuilder()
-        .setTitle(CHECK_MESSAGES.staffUserTitle(username))
-        .addFields(
-            { name: L("Support points", "نقاط الدعم"), value: `${staffData.supportPoints}`, inline: true },
-            { name: L("Public chat points", "نقاط الشات العام"), value: `${staffData.publicChatPoints}`, inline: true },
-            { name: L("Staff chat points", "نقاط شات الإدارة"), value: `${staffData.staffChatPoints}`, inline: true },
-            { name: L("Moderation points", "نقاط الإشراف"), value: `${staffData.moderationPoints}`, inline: true },
-            { name: "Penalties", value: `${staffData.penalties}`, inline: true },
-            { name: L("Total staff points", "مجموع نقاط الإدارة"), value: `**${staffData.totalStaffPoints}**`, inline: true },
-            { name: L("Sessions claimed", "الجلسات المستلمة"), value: `${supportStats.totalClaimed}`, inline: true },
-            { name: L("Sessions resolved", "الجلسات المحلولة"), value: `${supportStats.totalResolved}`, inline: true },
-            { name: L("Average response time", "متوسط وقت الرد"), value: avgResponse, inline: true },
-        )
-        .setColor(COLORS.default)
         .setTimestamp();
 
     await interaction.editReply({ embeds: [embed] });

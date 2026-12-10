@@ -31,9 +31,6 @@ export function getRunningMusicBot(botId: string): MusicBotInstance | undefined 
     return running.get(botId)?.instance;
 }
 
-export function runningMusicBotCount(): number {
-    return running.size;
-}
 
 /** A server's running music bots. */
 export function musicBotsInGuild(guildId: string): MusicBotInstance[] {

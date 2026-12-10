@@ -1,3 +1,4 @@
+import { isBrandedGuild } from "@core/assets";
 import {
     StringSelectMenuInteraction,
     EmbedBuilder,
@@ -5,16 +6,14 @@ import {
 } from "discord.js";
 import type { BotClient } from "@core/bot-client";
 import { COLORS, INTERACTION_MESSAGES } from "@constants";
-import { PunishmentRepository, NoteRepository, ActivityRepository, UserRepository } from "@database/repositories";
+import { PunishmentRepository, NoteRepository, ActivityRepository, ActivityLogRepository, UserRepository } from "@database/repositories";
 import type { ComponentHandler } from "@typings/command";
 import { levelProgress } from "@core/xp";
-import { getStaffActivity, getSupportStats, getActivityLogs } from "@bot/utils/staff-activity";
 import { getStreakSummary } from "@core/streak";
 import { getProfileTab } from "@core/profile";
 import { isFeatureEnabled } from "@core/features";
 import { buildProfileSettingsRow, buildSettingsEmbed } from "./profile-settings-buttons.component";
 import { L, formatDuration } from "@utils";
-import { isStaff } from "@bot/utils/access";
 import { getUserLang, t } from "@bot/utils/lang";
 import type { GuildMember } from "discord.js";
 import { BRANCH_EMOJIS as emoji } from "@config";
@@ -55,7 +54,7 @@ export const profileMenuHandler: ComponentHandler<StringSelectMenuInteraction> =
             const rank = await ActivityRepository.getRank(targetId, guildId);
             const bar = (p: ReturnType<typeof levelProgress>) =>
                 `${"█".repeat(Math.round((p.progress / p.needed) * 10))}${"░".repeat(10 - Math.round((p.progress / p.needed) * 10))} \`${p.progress}/${p.needed}\``;
-            const logs = await getActivityLogs(targetId, guildId, 10);
+            const logs = await ActivityLogRepository.getByUser(targetId, guildId, 10);
 
             const recentLines = logs.length > 0
                 ? logs.map(l => `\`${l.type}\` **${l.amount >= 0 ? "+" : ""}${l.amount}** ${l.details ? `— ${l.details}` : ""} <t:${Math.floor(l.createdAt.getTime() / 1000)}:R>`).join("\n")
@@ -126,42 +125,8 @@ export const profileMenuHandler: ComponentHandler<StringSelectMenuInteraction> =
             return;
         }
 
-        if (selected === "staff_activity") {
-            const guildMember = interaction.guild?.members.cache.get(targetId) ?? await interaction.guild?.members.fetch(targetId).catch(() => null);
-            if (!guildMember || !(await isStaff(guildMember as GuildMember))) {
-                await interaction.editReply({ content: L("This user is not a staff member.", "هذا العضو ليس من الإدارة.") });
-                return;
-            }
-
-            const staffData = await getStaffActivity(targetId, guildId);
-            const supportStats = await getSupportStats(targetId);
-            const avgResponse = supportStats.avgResponseMs > 0 ? `${Math.round(supportStats.avgResponseMs / 1000)}s` : L("N/A", "غير متوفر");
-
-            const embed = new EmbedBuilder()
-                .setTitle(L(`${emoji.trophy} Staff activity ${putUser}`, `${emoji.trophy} نشاط الإداري ${putUser}`))
-                .addFields(
-                    { name: L("Support points", "نقاط الدعم"), value: `${staffData.supportPoints}`, inline: true },
-                    { name: L("Public chat points", "نقاط الشات العام"), value: `${staffData.publicChatPoints}`, inline: true },
-                    { name: L("Staff chat points", "نقاط شات الإدارة"), value: `${staffData.staffChatPoints}`, inline: true },
-                    { name: L("Moderation points", "نقاط الإشراف"), value: `${staffData.moderationPoints}`, inline: true },
-                    { name: "Penalties", value: `${staffData.penalties}`, inline: true },
-                    { name: L("Total staff points", "مجموع نقاط الإدارة"), value: `**${staffData.totalStaffPoints}**`, inline: true },
-                    { name: "​", value: "​", inline: true },
-                    { name: "​", value: L("**── Support ──**", "**── الدعم ──**") },
-                    { name: L("Sessions claimed", "الجلسات المستلمة"), value: `${supportStats.totalClaimed}`, inline: true },
-                    { name: L("Sessions resolved", "الجلسات المحلولة"), value: `${supportStats.totalResolved}`, inline: true },
-                    { name: L("Average response time", "متوسط وقت الرد"), value: avgResponse, inline: true },
-                    { name: L("Support points earned", "نقاط الدعم المكتسبة"), value: `${supportStats.totalPoints}`, inline: true },
-                )
-                .setColor(COLORS.default)
-                .setTimestamp();
-
-            await interaction.editReply({ embeds: [embed] });
-            return;
-        }
-
         if (selected === "notes") {
-            const notes = await NoteRepository.findByUser(targetId);
+            const notes = await NoteRepository.findByUser(guildId, targetId, isBrandedGuild(guildId));
 
             if (!notes.length) {
                 await interaction.editReply({ embeds: [new EmbedBuilder().setDescription(L(`No notes found for <@${targetId}>.`, `ما في ملاحظات على <@${targetId}>.`)).setColor(COLORS.info)] });

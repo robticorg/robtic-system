@@ -26,43 +26,4 @@ export class PunishConfigRepository {
         cache.delete(guildId);
     }
 
-    static async addShortcutRole(guildId: string, roleId: string): Promise<IPunishConfig> {
-        const config = await PunishConfig.findOneAndUpdate(
-            { guildId },
-            { $addToSet: { shortcutRoleIds: roleId } },
-            { upsert: true, returnDocument: "after" }
-        ) as IPunishConfig;
-        this.invalidate(guildId);
-        return config;
-    }
-
-    static async removeShortcutRole(guildId: string, roleId: string): Promise<IPunishConfig> {
-        const config = await PunishConfig.findOneAndUpdate(
-            { guildId },
-            { $pull: { shortcutRoleIds: roleId } },
-            { upsert: true, returnDocument: "after" }
-        ) as IPunishConfig;
-        this.invalidate(guildId);
-        return config;
-    }
-
-    static async setPointsPerAction(guildId: string, points: number): Promise<IPunishConfig> {
-        const config = await PunishConfig.findOneAndUpdate(
-            { guildId },
-            { $set: { pointsPerAction: points } },
-            { upsert: true, returnDocument: "after" }
-        ) as IPunishConfig;
-        this.invalidate(guildId);
-        return config;
-    }
-
-    static async setProofChannel(guildId: string, channelId: string): Promise<IPunishConfig> {
-        const config = await PunishConfig.findOneAndUpdate(
-            { guildId },
-            { $set: { proofChannelId: channelId } },
-            { upsert: true, returnDocument: "after" }
-        ) as IPunishConfig;
-        this.invalidate(guildId);
-        return config;
-    }
 }

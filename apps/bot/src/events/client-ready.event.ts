@@ -6,7 +6,6 @@ import { setPresence } from "../utils/set-presence";
 import { setupGuildGuard } from "../guards/setup-guild-guard";
 import { publishFeatureCatalog } from "../guards/publish-feature-catalog";
 import { startDecayScheduler } from "../services/community/decay";
-import { startSessionCleanupScheduler } from "../services/community/support";
 import { startActivityFlush } from "../services/activity-flush";
 
 export default {
@@ -31,7 +30,6 @@ export default {
             .catch(err => Logger.error(`Publishing slash commands failed: ${err}`, client.botName));
 
         startDecayScheduler(client);
-        startSessionCleanupScheduler();
         startActivityFlush();
     },
 };

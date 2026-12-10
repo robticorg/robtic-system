@@ -5,7 +5,7 @@ export { rollConversationStreak, type ConversationStreakRoll } from "./conversat
 export { getFavoritePartner } from "./favorite-partner";
 export { recordEndedCombo } from "./record-ended-combo";
 export { recordFavoritePartnerScore } from "./record-favorite-partner-score";
-export { getScoreRange, invalidateScoreRangeCache } from "./score-range-cache";
+export { getScoreRange } from "./score-range-cache";
 export { getServerRecords, checkLiveRecords, checkFinalRecords } from "./records";
 export { finalizeCombo } from "./finalize-combo";
 export {

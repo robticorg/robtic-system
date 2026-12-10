@@ -1,6 +1,6 @@
 import { UnrecoverableError } from "bullmq";
 import { applyVoiceXp, type VoiceXpOutcome } from "@core/xp";
-import { jobIds, type DiscordOutboxJob, type VoiceTickJob } from "@queue";
+import { jobIds, type DiscordOutboxJob, type VoiceTickJob, SNOWFLAKE } from "@queue";
 
 /**
  * The `voice` queue: one guild's voice tick. Applies each member's XP (`@core/xp`, exactly once per
@@ -13,7 +13,6 @@ export interface VoiceProcessorDeps {
     outbox: (job: DiscordOutboxJob, jobId: string) => Promise<void>;
 }
 
-const SNOWFLAKE = /^\d{17,20}$/;
 
 function validate(job: VoiceTickJob): void {
     if (job?.kind !== "voice-tick") throw new UnrecoverableError("unknown voice job kind");

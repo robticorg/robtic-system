@@ -3,7 +3,7 @@ import type { IMusicBot } from "@database/models";
 import { MusicBotRepository } from "@database/repositories";
 import { Logger } from "@logger";
 import { inspectBotToken, looksLikeBotToken, type BotAccount } from "./bot-account";
-import { getRunningMusicBot, startMusicBot, stopMusicBot } from "./runtime";
+import { getRunningMusicBot, startMusicBot } from "./runtime";
 import { encryptToken, musicTokenKey } from "./token-crypto";
 
 import { L } from "@utils";
@@ -100,17 +100,4 @@ export async function createMusicBot(input: CreateMusicBotInput, deps: MusicServ
     return { ok: true, bot: musicBotView(record), username: account.username };
 }
 
-export async function listMusicBots(guildId: string): Promise<MusicBotView[]> {
-    return (await MusicBotRepository.listByGuild(guildId)).map(musicBotView);
-}
 
-/** Deletes a music bot: it leaves the server, goes offline, and its encrypted token is gone. `null` = no such bot here. */
-export async function removeMusicBot(guildId: string, botId: string): Promise<{ name: string; voiceChannelId: string | null } | null> {
-    const record = await MusicBotRepository.delete(guildId, botId);
-    if (!record) return null;
-
-    await getRunningMusicBot(record.botId)?.leaveGuild();
-    await stopMusicBot(record.botId);
-    Logger.info(`Music bot ${record.name} (${record.botId}) removed from ${guildId}`, "music");
-    return { name: record.name, voiceChannelId: record.voiceChannelId };
-}

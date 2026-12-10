@@ -47,18 +47,6 @@ export async function buildSettingsEmbed(user: User, lang: Lang): Promise<EmbedB
         .setColor(COLORS.default);
 }
 
-/** Language buttons on panels opened before the change: they point to the server setting instead. */
-const profileSettingsLangHandler: ComponentHandler<ButtonInteraction> = {
-    customId: /^profile_settings_lang_(en|ar)_\d+$/,
-
-    async run(interaction: ButtonInteraction) {
-        await interaction.reply({
-            content: L("The bot's language is set for the whole server by an admin on the dashboard (General → Language).", "لغة البوت تنضبط للسيرفر كامل من لوحة التحكم (عام ← اللغة) بواسطة الإدارة."),
-            flags: MessageFlags.Ephemeral,
-        }).catch(() => null);
-    },
-};
-
 export const profileSettingsPrivacyHandler: ComponentHandler<ButtonInteraction> = {
     customId: /^profile_settings_privacy_\d+$/,
 
@@ -106,4 +94,3 @@ export const profileSettingsEditNameHandler: ComponentHandler<ButtonInteraction>
     },
 };
 
-export default profileSettingsLangHandler;

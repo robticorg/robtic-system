@@ -1,9 +1,9 @@
-import { StringSelectMenuInteraction, MessageFlags, type GuildMember } from "discord.js";
+import { StringSelectMenuInteraction, MessageFlags } from "discord.js";
 import type { ComponentHandler } from "@typings/command";
 import type { BotClient } from "@core/bot-client";
 import type { ComboLeaderboardPeriod, ComboLeaderboardType } from "@constants";
 import { buildLeaderboardEmbed } from "../utils/combo-embeds";
-import { buildComboNavRow, buildComboLeaderboardRows, verifyInvoker, isComboAdmin } from "../utils/combo-components";
+import { buildComboNavRow, buildComboLeaderboardRows, verifyInvoker } from "../utils/combo-components";
 
 import { L } from "@utils";
 async function render(interaction: StringSelectMenuInteraction, invokerId: string, period: ComboLeaderboardPeriod, type: ComboLeaderboardType): Promise<void> {
@@ -15,11 +15,8 @@ async function render(interaction: StringSelectMenuInteraction, invokerId: strin
 
     await interaction.deferUpdate();
 
-    const member = interaction.member as GuildMember | null;
-    const isAdmin = await isComboAdmin(interaction.user.id, member);
-
     const embed = await buildLeaderboardEmbed(guild, period, type);
-    const nav = buildComboNavRow(invokerId, isAdmin);
+    const nav = buildComboNavRow(invokerId);
     const lbRows = buildComboLeaderboardRows(invokerId, period, type);
 
     await interaction.editReply({ embeds: [embed], components: [nav, ...lbRows] });

@@ -27,43 +27,4 @@ export class CommandAccessRepository {
         cache.delete(guildId);
     }
 
-    static async addRole(guildId: string, commandName: string, roleId: string): Promise<ICommandAccess> {
-        const entry = await CommandAccess.findOneAndUpdate(
-            { guildId, commandName },
-            { $addToSet: { allowedRoleIds: roleId } },
-            { upsert: true, returnDocument: "after" }
-        ) as ICommandAccess;
-        this.invalidate(guildId);
-        return entry;
-    }
-
-    static async removeRole(guildId: string, commandName: string, roleId: string): Promise<ICommandAccess> {
-        const entry = await CommandAccess.findOneAndUpdate(
-            { guildId, commandName },
-            { $pull: { allowedRoleIds: roleId } },
-            { upsert: true, returnDocument: "after" }
-        ) as ICommandAccess;
-        this.invalidate(guildId);
-        return entry;
-    }
-
-    static async addCategory(guildId: string, commandName: string, categoryKey: string): Promise<ICommandAccess> {
-        const entry = await CommandAccess.findOneAndUpdate(
-            { guildId, commandName },
-            { $addToSet: { allowedCategoryKeys: categoryKey } },
-            { upsert: true, returnDocument: "after" }
-        ) as ICommandAccess;
-        this.invalidate(guildId);
-        return entry;
-    }
-
-    static async removeCategory(guildId: string, commandName: string, categoryKey: string): Promise<ICommandAccess> {
-        const entry = await CommandAccess.findOneAndUpdate(
-            { guildId, commandName },
-            { $pull: { allowedCategoryKeys: categoryKey } },
-            { upsert: true, returnDocument: "after" }
-        ) as ICommandAccess;
-        this.invalidate(guildId);
-        return entry;
-    }
 }

@@ -1,17 +1,16 @@
 import type { Guild } from "discord.js";
 import { Logger } from "@logger";
 import type { BotClient } from "@core/bot-client";
-import { isAllowedGuild } from "./allowed-guilds";
 import { sendGuardLog } from "./send-guard-log";
 import { botLog } from "../services/bot-log";
-import { isGuildAllowed, isGuildBlocked, onAccessChange, onBlockedChange } from "../../../../libs/shared/src/remote-config";
+import { isGuildAllowed, isGuildBlocked, onAccessChange, onBlockedChange } from "@shared/remote-config";
 
 async function leaveIfUnauthorized(client: BotClient, guild: Guild, reason: "left" | "blocked"): Promise<void> {
-    // The admin console's shared list (every Robtic bot, or "open to everyone") decides; blocked beats it. Until that
-    // list exists, the bot's own allowlist does, as before.
+    // The admin console's shared list (every Robtic bot, or "open to everyone") decides; blocked beats it. While that
+    // list can't be read (null), only a blocked server is left — never every server at once.
     const shared = isGuildAllowed(guild.id);
     if (shared === true) return;
-    if (shared === null && !isGuildBlocked(guild.id) && (await isAllowedGuild(guild.id))) return;
+    if (shared === null && !isGuildBlocked(guild.id)) return;
 
     Logger.warn(
         reason === "blocked"

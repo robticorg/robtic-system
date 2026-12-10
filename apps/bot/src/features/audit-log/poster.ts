@@ -1,7 +1,7 @@
 import { EmbedBuilder, type Client, type MessageCreateOptions } from "discord.js";
 import { hostname } from "node:os";
 import IORedis from "ioredis";
-import { SERVER_LOG_CHANNELS, auditEventDef } from "@constants";
+import { auditEventDef } from "@constants";
 import { AuditLogSettingsRepository } from "@database/repositories";
 import type { AuditLogSettingsDoc } from "@database/models/AuditLogSettings";
 import { isFeatureEnabled } from "@core/features";
@@ -10,7 +10,6 @@ import { AUDIT_GROUPS, ackAudit, ensureAuditGroups, readAuditBatch, redisConnect
 import type { AuditEvent } from "@typings/audit-event";
 import { L } from "@utils";
 import { inGuildLang } from "@bot/utils/lang";
-import { sendToServerLog } from "@bot/utils/server-log";
 import { createBurstMerger } from "./burst";
 import { resolveDestination } from "./destination";
 import { AUDIT_COLORS, DEFAULT_DETAILS_BUTTON, renderAuditMessage } from "./designs";
@@ -111,12 +110,6 @@ export function summaryPayload(events: AuditEvent[]): MessageCreateOptions {
     return { embeds: [embed], allowedMentions: { parse: [] } };
 }
 
-/** The central log server's channel name for an event, when it has one (see /set-log-guild). */
-function serverLogChannel(event: string): string | null {
-    const name = event === "member_role_add" || event === "member_role_remove" ? "member-role-update" : event.replace(/_/g, "-");
-    return (SERVER_LOG_CHANNELS as readonly string[]).includes(name) ? name : null;
-}
-
 /** Reads the `poster` group forever and posts each event. Acks everything it handled — posting is best effort. */
 export function startAuditPoster(client: Client): { stop(): Promise<void> } {
     const redis = new IORedis({ ...redisConnection(), lazyConnect: false } as never);
@@ -156,12 +149,6 @@ export function startAuditPoster(client: Client): { stop(): Promise<void> } {
                 // Servers side by side (a slow, rate-limited channel holds up only its own server), each in order.
                 await runGrouped(batch, (b) => b.event.guildId, 10, async ({ event }) => {
                     await inGuildLang(event.guildId, () => handleAuditEvent(event, deps));
-                    const central = serverLogChannel(event.event);
-                    if (central) {
-                        const payload = renderAuditMessage(event, null, deps.guildName(event.guildId), { names: guildNames(client, event.guildId), button: { ...DEFAULT_DETAILS_BUTTON, show: false } });
-                        const embed = (payload?.embeds?.[0] ?? null) as Parameters<typeof EmbedBuilder.from>[0] | null;
-                        if (embed) await sendToServerLog(client, event.guildId, central, EmbedBuilder.from(embed)).catch(() => {});
-                    }
                 });
                 await ackAudit(stream, AUDIT_GROUPS.poster, batch.map((b) => b.id));
             } catch (err) {

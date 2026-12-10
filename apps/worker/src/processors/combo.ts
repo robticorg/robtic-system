@@ -1,6 +1,6 @@
 import { UnrecoverableError } from "bullmq";
 import { applyComboMessage, type ComboMessageOutcome } from "@core/combo";
-import type { ComboMessageJob } from "@queue";
+import { SNOWFLAKE, type ComboMessageJob } from "@queue";
 
 /**
  * The `combo` queue: one conversational message applied to its pair (`@core/combo`). The queue
@@ -13,7 +13,6 @@ export interface ComboProcessorDeps {
     cachePartners: (guildId: string, a: string, b: string, score: number) => Promise<void>;
 }
 
-const SNOWFLAKE = /^\d{17,20}$/;
 
 function validate(job: ComboMessageJob): void {
     if (job?.kind !== "combo-message") throw new UnrecoverableError("unknown combo job kind");

@@ -32,14 +32,6 @@ export interface IActivityXP extends Document {
     spamCount: number;
     currentRole: string;
 
-    staff: {
-        supportPoints: number;
-        publicChatPoints: number;
-        staffChatPoints: number;
-        moderationPoints: number;
-        penalties: number;
-    };
-
     decay: {
         enabled: boolean;
         /** Any activity at all (messages, reactions, commands, voice) — presence/AFK reads this. */
@@ -82,14 +74,6 @@ const activityXPSchema = new Schema<IActivityXP>(
         lastXPGrant: { type: Date, default: new Date(0) },
         spamCount: { type: Number, default: 0 },
         currentRole: { type: String, default: "Member" },
-
-        staff: {
-            supportPoints: { type: Number, default: 0 },
-            publicChatPoints: { type: Number, default: 0 },
-            staffChatPoints: { type: Number, default: 0 },
-            moderationPoints: { type: Number, default: 0 },
-            penalties: { type: Number, default: 0 },
-        },
 
         decay: {
             enabled: { type: Boolean, default: true },

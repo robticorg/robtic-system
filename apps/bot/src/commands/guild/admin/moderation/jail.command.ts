@@ -9,11 +9,11 @@ import {
 } from "discord.js";
 import type { BotClient } from "@core/bot-client";
 import { COLORS, MEMBER_PUNISHMENTS } from "@constants";
+import { setLevelRole, addPunishRole, removePunishRole } from "@bot/utils/moderation/punish-roles";
 import { PunishmentRepository, ReasonRepository } from "@database/repositories";
 import { L, errorText } from "@utils";
 import { getUserLang, t } from "@bot/utils/lang";
 import { getLogChannel } from "@bot/utils/server-log";
-import { recordSecurityEvent } from "@bot/utils/moderation/security";
 import { needsProof, buildProofModal, openProofRequest, sendShortcutProofDM } from "@bot/utils/moderation/punish-flow";
 import { punishBlocker } from "./warn.command";
 
@@ -21,13 +21,6 @@ const DEFAULT_DAYS = 7;
 export const JAIL_MAX_DAYS = 365;
 /** Discord's timeout ceiling; a longer jail still expires on its own date (the case's expiresAt). */
 const MAX_TIMEOUT_MS = 28 * 24 * 60 * 60 * 1000;
-
-/** Swaps the member's punishment-step role for the one their level now reaches. */
-async function applyLevelRole(member: GuildMember, roleId: string | null): Promise<void> {
-    const ladder = new Set<string>(Object.values(MEMBER_PUNISHMENTS).map(p => p.id));
-    for (const [, role] of member.roles.cache.filter(r => ladder.has(r.id))) await member.roles.remove(role).catch(() => null);
-    if (roleId) await member.roles.add(roleId).catch(() => null);
-}
 
 /**
  * The punishment-system jail: a case record, punishment-level points, punishment roles, a DM, and a
@@ -45,7 +38,6 @@ export async function executeBan(
     member: GuildMember | null | undefined,
     permanent: boolean,
     durationDays: number,
-    guild: ChatInputCommandInteraction["guild"],
 ) {
     const type = permanent ? "ban" : "tempban";
     const durationMs = permanent ? null : durationDays * 24 * 60 * 60 * 1000;
@@ -67,8 +59,8 @@ export async function executeBan(
 
     let timeoutRefused = false;
     if (member) {
-        await applyLevelRole(member, levelInfo.roleId);
-        if (permanent) await member.roles.add(MEMBER_PUNISHMENTS.permBan.id).catch(() => null);
+        await setLevelRole(member, levelInfo.roleId);
+        if (permanent) await addPunishRole(member, MEMBER_PUNISHMENTS.permBan.id);
         else timeoutRefused = !(await member.timeout(Math.min(durationMs!, MAX_TIMEOUT_MS), `Jail: ${reason}`.slice(0, 512)).then(() => true, () => false));
     }
 
@@ -107,10 +99,6 @@ export async function executeBan(
 
     const noticeChannel = await getLogChannel(client, "punishments_notice", guildId) as TextChannel | null;
     if (noticeChannel) await noticeChannel.send({ embeds: [logEmbed] }).catch(() => null);
-
-    if (guild) {
-        await recordSecurityEvent({ client, guild, event: "ban", executorId: moderatorId, targetId, source: "command:/jail", details: reason });
-    }
 
     return { embed: logEmbed, caseId, newLevel, levelInfo };
 }
@@ -197,7 +185,7 @@ export default {
             const reasonDoc = await ReasonRepository.findByKey(reasonKey, guildId);
             const reason = reasonDoc?.label ?? reasonKey;
 
-            const result = await executeBan(client, guildId, target.id, target.username, reason, interaction.user.id, member, permanent, durationDays, guild);
+            const result = await executeBan(client, guildId, target.id, target.username, reason, interaction.user.id, member, permanent, durationDays);
             await interaction.editReply({ embeds: [result.embed] });
             return;
         }
@@ -213,7 +201,7 @@ export default {
                 await interaction.deferReply();
                 await PunishmentRepository.deactivate(caseId, guildId);
                 if (member) {
-                    await member.roles.remove(MEMBER_PUNISHMENTS.permBan.id).catch(() => null);
+                    await removePunishRole(member, MEMBER_PUNISHMENTS.permBan.id);
                     await member.timeout(null, `Release: ${reason}`.slice(0, 512)).catch(() => null);
                 }
 
@@ -242,9 +230,9 @@ export default {
             const newLevel = await PunishmentRepository.getPunishmentLevel(guildId, target.id);
             const levelInfo = PunishmentRepository.getLevelInfo(newLevel);
             if (member) {
-                await member.roles.remove(MEMBER_PUNISHMENTS.permBan.id).catch(() => null);
+                await removePunishRole(member, MEMBER_PUNISHMENTS.permBan.id);
                 await member.timeout(null, `Appeal: ${reason}`.slice(0, 512)).catch(() => null);
-                await applyLevelRole(member, levelInfo.roleId);
+                await setLevelRole(member, levelInfo.roleId);
             }
 
             await interaction.editReply({

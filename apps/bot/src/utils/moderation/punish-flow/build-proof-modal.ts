@@ -1,7 +1,7 @@
 import { ModalBuilder, LabelBuilder, TextInputBuilder, TextInputStyle, FileUploadBuilder } from "discord.js";
 import type { PunishType } from "@typings/punishment";
 import { PUNISH_TITLES, PUNISH_PROOF_MESSAGES, PROOF_NOTE_MAX_LENGTH } from "@constants";
-import { proofModalCustomId } from "./proof-custom-id";
+import { proofModalCustomId } from "./punish-request";
 
 /** The proof form for a saved request (openProofRequest). It works from a DM too: the request knows its server. */
 export function buildProofModal(requestId: string, type: PunishType): ModalBuilder {

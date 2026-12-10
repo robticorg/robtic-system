@@ -1,4 +1,5 @@
 import { MusicBot, type IMusicBot, type MusicBotMode } from "@database/models/MusicBot";
+import { isDuplicateKey } from "../duplicate-key";
 
 export class MusicBotRepository {
     /** Returns `null` when this bot account is already registered (the `botId` index is unique). */
@@ -15,13 +16,9 @@ export class MusicBotRepository {
         try {
             return await MusicBot.create(entry);
         } catch (err) {
-            if ((err as { code?: number }).code === 11000) return null;
+            if (isDuplicateKey(err)) return null;
             throw err;
         }
-    }
-
-    static async listByGuild(guildId: string): Promise<IMusicBot[]> {
-        return MusicBot.find({ guildId }).sort({ createdAt: 1 });
     }
 
     static async countByGuild(guildId: string): Promise<number> {

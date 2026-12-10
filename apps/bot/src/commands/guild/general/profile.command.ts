@@ -1,3 +1,4 @@
+import { isBrandedGuild } from "@core/assets";
 import {
     SlashCommandBuilder,
     ChatInputCommandInteraction,
@@ -11,7 +12,6 @@ import { COLORS } from "@constants";
 import { PunishmentRepository, NoteRepository, ActivityRepository, ComboUserStatsRepository, UserRepository } from "@database/repositories";
 import { getMemberLevel, isStaff } from "@bot/utils/access";
 import { levelProgress } from "@core/xp";
-import { getStaffActivity, getSupportStats } from "@bot/utils/staff-activity";
 import { getStreakSummary } from "@core/streak";
 import { getUserHighestCombo } from "@core/combo";
 import { getPointSummary } from "@core/points";
@@ -52,10 +52,9 @@ export default {
         const levelInfo = PunishmentRepository.getLevelInfo(punishmentLevel);
         const allPunishments = !isPrivate ? await PunishmentRepository.findByUser(target.id, guildId) : [];
         const activePunishments = allPunishments.filter(p => p.active && !p.appealed);
-        const notes = !isPrivate ? await NoteRepository.findByUser(target.id) : [];
+        const notes = !isPrivate ? await NoteRepository.findByUser(guildId, target.id, isBrandedGuild(guildId)) : [];
 
         const staffLevel = member && !isPrivate ? await getMemberLevel(member) : null;
-        const memberIsStaff = member && !isPrivate ? await isStaff(member) : false;
         const roles = member?.roles.cache
             .filter(r => r.id !== guildId)
             .sort((a, b) => b.position - a.position)
@@ -142,18 +141,6 @@ export default {
             embed.setImage(customization.bannerUrl);
         }
 
-        if (memberIsStaff) {
-            const staffData = await getStaffActivity(target.id, guildId);
-            const supportStats = await getSupportStats(target.id);
-
-            embed.addFields(
-                { name: "​", value: `**${emoji.gear} ${t("profile.staff_section", lang)}**` },
-                { name: t("profile.field_support_points", lang), value: `${staffData.supportPoints}`, inline: true },
-                { name: t("profile.field_penalties", lang), value: `${staffData.penalties}`, inline: true },
-                { name: t("profile.field_sessions_resolved", lang), value: `${supportStats.totalResolved}/${supportStats.totalClaimed}`, inline: true },
-            );
-        }
-
         if (!isPrivate) {
             embed.addFields(
                 { name: "​", value: `**${emoji.scan} ${t("profile.punishment_section", lang)}**` },
@@ -174,7 +161,6 @@ export default {
             { label: t("profile.menu_activity", lang), description: t("profile.menu_activity_desc", lang), value: "activity", emoji: emoji.status },
             { label: t("profile.menu_streak", lang), description: t("profile.menu_streak_desc", lang), value: "streak", emoji: "🔥" },
             { label: t("profile.menu_combo", lang), description: t("profile.menu_combo_desc", lang), value: "combo", emoji: "<:message:1578748878294089808>" },
-            ...(memberIsStaff ? [{ label: t("profile.menu_staff_activity", lang), description: t("profile.menu_staff_activity_desc", lang), value: "staff_activity", emoji: emoji.trophy }] : []),
             { label: t("profile.menu_notes", lang), description: t("profile.menu_notes_desc", lang), value: "notes", emoji: emoji.info },
             { label: t("profile.menu_history", lang), description: t("profile.menu_history_desc", lang), value: "history", emoji: emoji.note },
             ...(isSelf ? [{ label: t("profile.menu_settings", lang), description: t("profile.menu_settings_desc", lang), value: "settings", emoji: "<:setting:1578749030282821693>" }] : []),

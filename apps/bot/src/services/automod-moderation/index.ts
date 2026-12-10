@@ -1,7 +1,7 @@
 import IORedis from "ioredis";
 import type { Client, Guild } from "discord.js";
 import type { BotClient } from "@core/bot-client";
-import { onShutdown } from "@internal-api";
+import { onShutdown } from "@core/shutdown";
 import { Logger } from "@logger";
 import { isRedisConfigured } from "@queue";
 import { executeWarn } from "@bot/commands/guild/admin/moderation/warn.command";
@@ -63,7 +63,7 @@ export async function processRecord(client: BotClient, guild: Guild | undefined,
         const ms = Math.min(Math.max(r.seconds ?? 600, 60), MUTE_MAX_HOURS * 3600) * 1000;
         await executeMute(client, guild.id, r.userId, username, reason, botId, member, ms);
     } else {
-        await executeBan(client, guild.id, r.userId, username, reason, botId, member, false, JAIL_DAYS, guild);
+        await executeBan(client, guild.id, r.userId, username, reason, botId, member, false, JAIL_DAYS);
     }
     return `recorded ${r.type}`;
 }

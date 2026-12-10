@@ -22,26 +22,6 @@ export class StaffTierRepository {
         return tier;
     }
 
-    static async addRole(guildId: string, key: string, roleId: string): Promise<IStaffTier | null> {
-        const tier = await StaffTier.findOneAndUpdate(
-            { guildId, key },
-            { $addToSet: { roleIds: roleId } },
-            { returnDocument: "after" }
-        );
-        this.invalidate(guildId);
-        return tier;
-    }
-
-    static async removeRole(guildId: string, key: string, roleId: string): Promise<IStaffTier | null> {
-        const tier = await StaffTier.findOneAndUpdate(
-            { guildId, key },
-            { $pull: { roleIds: roleId } },
-            { returnDocument: "after" }
-        );
-        this.invalidate(guildId);
-        return tier;
-    }
-
     static async remove(guildId: string, key: string): Promise<boolean> {
         const result = await StaffTier.deleteOne({ guildId, key });
         this.invalidate(guildId);

@@ -12,7 +12,7 @@ import { applyMessageXp, applyVoiceXp } from "@core/xp";
 import { isStaffMessagePointsEnabled } from "@core/staff-api";
 import { applyComboMessage } from "@core/combo";
 import { COMBO_CONFIG } from "@constants";
-import { onShutdown } from "@internal-api";
+import { onShutdown } from "@core/shutdown";
 import { Logger } from "@logger";
 import {
     GLOBAL_CONCURRENCY,
@@ -23,9 +23,7 @@ import {
     getQueue,
     jobIds,
     newRequestId,
-    recordJobOrigin,
     redisConnection,
-    reportGatewayConflict,
     setComboPartners,
     streamClient,
     type ActivityFlushJob,
@@ -70,25 +68,8 @@ for (const [queue, limit] of Object.entries(GLOBAL_CONCURRENCY)) {
     await getQueue(queue as keyof typeof GLOBAL_CONCURRENCY).setGlobalConcurrency(limit!);
 }
 
-/**
- * Split-brain watch: jobs carry the Gateway that queued them. Jobs from two Gateways interleaving
- * means both are logged in to Discord — recorded for the leader, which logs the other one out.
- */
-function watchOrigin(job: Job<unknown>): void {
-    const origin = (job.data as { origin?: unknown } | null)?.origin;
-    if (typeof origin !== "string") return;
-    void recordJobOrigin(origin, job.timestamp)
-        .then(other => {
-            if (!other) return;
-            Logger.error(`SPLIT BRAIN: jobs from two Gateways at once — ${origin} and ${other}`, SERVICE);
-            return reportGatewayConflict(origin, other, "worker");
-        })
-        .catch(() => {});
-}
-
 function logged<T>(queue: string, run: (job: Job<T>) => Promise<unknown>) {
     return async (job: Job<T>) => {
-        watchOrigin(job as Job<unknown>);
         const started = performance.now();
         const meta = job.data as { requestId?: string; guildId?: string; memberId?: string };
         const context = `queue=${queue} job=${job.name} jobId=${job.id} requestId=${meta.requestId ?? "-"} guildId=${meta.guildId ?? "-"} userId=${meta.memberId ?? "-"} attempt=${job.attemptsMade + 1}`;

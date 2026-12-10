@@ -9,7 +9,6 @@ infra/
     │   └── bot.Dockerfile               → ghcr.io/robticorg/robtic-system
     ├── compose/
     │   ├── portainer-robtic-bots.yml    production: the Portainer stack robtic-bots (images only)
-    │   ├── docker-compose.yml           legacy self-hosted topology, kept for the cutover rollback
     │   └── docker-compose.local.yml     developer stack
     ├── portainer-robtic-bots.env.example  stack variable names (no values)
     ├── scripts/

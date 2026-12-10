@@ -10,8 +10,7 @@ import type { EventEmitter } from "node:events";
 import type { CommandConfig, ComponentHandler } from "@typings/command";
 import type { MessageCommandConfig } from "@typings/message-command";
 import { Logger } from "@logger";
-import { sendStatus } from "./status/status";
-import { publishCommands } from "./registration/publish-commands";
+import { publishCommands } from "./registration";
 
 /** Comfortably above the listeners the loader attaches, low enough that a real leak still warns. */
 const MAX_LISTENERS_PER_EVENT = 40;
@@ -46,16 +45,14 @@ export class BotClient extends Client {
 
     async start(): Promise<void> {
         try {
-            await sendStatus(this.botName, "STARTING", "Booting...");
             await this.login(this.token_);
             Logger.success(`Bot started`, this.botName);
-            await sendStatus(this.botName, "HEALTHY", `${this.user?.tag} online`)
         } catch (err) {
             Logger.error(`Failed to start: ${err}`, this.botName);
-            await sendStatus(this.botName, "OFFLINE", "Startup failed")
             throw err;
         }
     }
+
     /** A REST client bound to this bot's token, for callers that publish command routes directly. */
     rest_(): REST {
         return new REST({ version: "10" }).setToken(this.token_);

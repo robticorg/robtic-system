@@ -1,6 +1,7 @@
 import { PeriodicStat, type IPeriodicStat, type PeriodicStatMetric } from "@database/models/PeriodicStat";
 import { COMBO_LEADERBOARD_PERIODS, type ComboLeaderboardPeriod } from "@constants";
 import { periodKeyFor } from "@utils";
+import { isDuplicateKey } from "../duplicate-key";
 
 
 /** Batch ids each bucket remembers — far more than can arrive within a job's retry window. */
@@ -43,7 +44,7 @@ export class PeriodicStatRepository {
             );
             return true;
         } catch (err) {
-            if ((err as { code?: number }).code === 11000) return false;
+            if (isDuplicateKey(err)) return false;
             throw err;
         }
     }
@@ -56,12 +57,6 @@ export class PeriodicStatRepository {
         ]);
         const totals = new Map(rows.map(r => [String(r._id), Number(r.total)]));
         return new Map(keys.map(k => [k, totals.get(k) ?? 0]));
-    }
-
-    /** Every member's all-time value for one metric, keyed `guildId:discordId` — one query, for migrations. */
-    static async getAllTimeValues(metric: PeriodicStatMetric): Promise<Map<string, number>> {
-        const rows = await PeriodicStat.find({ period: "alltime", periodKey: "all", metric }).select("guildId discordId value").lean();
-        return new Map(rows.map(r => [`${r.guildId}:${r.discordId}`, r.value]));
     }
 
     static async getTop(

@@ -1,19 +1,16 @@
 import { ButtonInteraction, EmbedBuilder, MessageFlags, type GuildMember } from "discord.js";
 import type { BotClient } from "@core/bot-client";
-import type { PunishType } from "@typings/punishment";
 import { COLORS } from "@constants";
 import { PunishRequestRepository } from "@database/repositories";
 import { L, errorText } from "@utils";
 import { getMemberLevel } from "@bot/utils/access";
 import { applyPunishment, type PunishmentToApply } from "@bot/utils/moderation/punish-flow/apply-request";
 
-/** Approve / Deny on a junior moderator's request: `punish_req:<id>:approve|deny`, or the old all-in-one id. */
-const SAVED = /^punish_req:([a-f0-9]{24}):(approve|deny)$/;
-const LEGACY = /^punish_(approve|deny)_(warn|mute|ban)_/;
 
 /** Senior moderators (score 60+) decide. A request is claimed atomically, so two clicks can't punish twice. */
 export default {
-    customId: /^(punish_req:[a-f0-9]{24}:(approve|deny)|punish_(approve|deny)_(warn|mute|ban)_.+)$/,
+    /** Approve / Deny on a junior moderator's request: `punish_req:<id>:approve|deny`. */
+    customId: /^punish_req:([a-f0-9]{24}):(approve|deny)$/,
 
     async run(interaction: ButtonInteraction, client: BotClient) {
         const guild = interaction.guild;
@@ -24,24 +21,13 @@ export default {
             return;
         }
 
-        let action: string;
-        let request: PunishmentToApply;
-        const saved = SAVED.exec(interaction.customId);
-        if (saved) {
-            action = saved[2]!;
-            const claimed = await PunishRequestRepository.claim(saved[1]!, "pending", action === "approve" ? "approved" : "denied", interaction.user.id);
-            if (!claimed || claimed.guildId !== guild.id) {
-                await interaction.reply({ content: errorText(L("This request was already handled.", "هذا الطلب تم التعامل معه من قبل.")), flags: MessageFlags.Ephemeral });
-                return;
-            }
-            request = { type: claimed.type, targetId: claimed.targetId, reasonKey: claimed.reasonKey, moderatorId: claimed.moderatorId, extra: claimed.extra };
-        } else {
-            // Buttons posted before requests were saved: `punish_<action>_<type>_<target>_<reason>_<requester>[_<extra>]`.
-            const parts = interaction.customId.split("_");
-            if (!LEGACY.test(interaction.customId) || parts.length < 6) return;
-            action = parts[1]!;
-            request = { type: parts[2] as PunishType, targetId: parts[3]!, reasonKey: parts[4]!, moderatorId: parts[5]!, extra: parts[6] ?? "none" };
+        const [, requestId, action] = interaction.customId.split(":") as [string, string, "approve" | "deny"];
+        const claimed = await PunishRequestRepository.claim(requestId, "pending", action === "approve" ? "approved" : "denied", interaction.user.id);
+        if (!claimed || claimed.guildId !== guild.id) {
+            await interaction.reply({ content: errorText(L("This request was already handled.", "هذا الطلب تم التعامل معه من قبل.")), flags: MessageFlags.Ephemeral });
+            return;
         }
+        const request: PunishmentToApply = { type: claimed.type, targetId: claimed.targetId, reasonKey: claimed.reasonKey, moderatorId: claimed.moderatorId, extra: claimed.extra };
 
         await interaction.deferUpdate();
 

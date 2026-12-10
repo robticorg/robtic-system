@@ -76,14 +76,6 @@ export class VoiceRepository {
         return VoiceStat.findOne({ guildId, discordId });
     }
 
-    static async getTopByActiveTime(guildId: string, limit = 10): Promise<IVoiceStat[]> {
-        return VoiceStat.find({ guildId }).sort({ totalActiveSeconds: -1 }).limit(limit);
-    }
-
-    static async getTopByXp(guildId: string, limit = 10): Promise<IVoiceStat[]> {
-        return VoiceStat.find({ guildId }).sort({ totalXpEarned: -1 }).limit(limit);
-    }
-
     static async getRankByActiveTime(guildId: string, discordId: string): Promise<number> {
         const record = await VoiceStat.findOne({ guildId, discordId });
         if (!record) return 0;

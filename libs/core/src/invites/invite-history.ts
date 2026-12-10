@@ -1,7 +1,6 @@
 import { INVITES_CONFIG } from "@constants";
 import { InviteJoinRepository } from "@database/repositories";
 import type { InviteJoinSource } from "@database/models/InviteJoin";
-import { getActiveInviteCount, inviteBonusBp, recordInviteeJoin, recordInviteeLeave, type InviteCreditDecision, type InviteCreditStore } from "../rewards";
 
 /**
  * The invite domain: join/leave processing (run by the worker) and the reads behind `/invites`
@@ -9,19 +8,50 @@ import { getActiveInviteCount, inviteBonusBp, recordInviteeJoin, recordInviteeLe
  * used (it holds the invite cache) and posts announcements; everything else happens here.
  *
  * Every write is safe to repeat, because queue jobs can be retried after a crash:
- * - a join is recorded once (unique `{guildId, inviteeId, joinedAt}`), the reward credit once per
- *   member ever;
+ * - a join is recorded once (unique `{guildId, inviteeId, joinedAt}`);
  * - a leave closes the member's open join, and a repeat finds the join it already closed.
  */
 
 const DAY_MS = 86_400_000;
+
+/** One invite's use counter as fetched from Discord. `maxUses` 0 = unlimited. */
+export interface InviteUseSnapshot {
+    code: string;
+    uses: number;
+    maxUses: number;
+    inviterId: string | null;
+    /** The guild's vanity URL — never has an inviter. */
+    vanity?: boolean;
+}
+
+/**
+ * Which invite a member just joined through, from the guild's invite list before and after.
+ *
+ * Exactly one invite whose use count went up (an invite created since `before` counts from 0) is
+ * the answer. With none, an invite that vanished one use short of its `maxUses` — Discord deletes
+ * an invite the moment it is used up — is the answer. Anything else (several candidates, or none)
+ * is ambiguous and returns `null`: no inviter is better than the wrong one.
+ */
+export function detectUsedInvite(
+    before: ReadonlyMap<string, InviteUseSnapshot>,
+    after: ReadonlyMap<string, InviteUseSnapshot>,
+): InviteUseSnapshot | null {
+    const increased = [...after.values()].filter(invite => invite.uses > (before.get(invite.code)?.uses ?? 0));
+    if (increased.length === 1) return increased[0]!;
+    if (increased.length > 1) return null;
+
+    const usedUp = [...before.values()].filter(
+        invite => !after.has(invite.code) && invite.maxUses > 0 && invite.uses + 1 >= invite.maxUses,
+    );
+    return usedUp.length === 1 ? usedUp[0]! : null;
+}
 
 /** The earliest real join that makes a join at `joinedAt` fake (a rejoin inside `fakeWindowDays`). */
 export function fakeWindowStart(joinedAt: Date): Date {
     return new Date(joinedAt.getTime() - INVITES_CONFIG.fakeWindowDays * DAY_MS);
 }
 
-/** Invites a member still has credit for: everyone they brought in, minus those who left. */
+/** Invites a member counts: everyone they brought in, minus those who left. */
 export function inviteTotal(counts: { joins: number; leaves: number }): number {
     return Math.max(0, counts.joins - counts.leaves);
 }
@@ -57,19 +87,17 @@ export interface InviteJoinOutcome {
     /** `false` for a repeat of a join already recorded — nothing new happened, nothing to announce. */
     recorded: boolean;
     fake: boolean;
-    credit: InviteCreditDecision;
 }
 
-/** A member joined: fake check, reward credit, join history. */
+/** A member joined: fake check, then the join history. */
 export async function processInviteJoin(
     input: { guildId: string; memberId: string; joinedAt: Date; used: DetectedInviteUse | null },
-    stores: { history?: InviteHistoryStore; credits?: InviteCreditStore } = {},
+    stores: { history?: InviteHistoryStore } = {},
 ): Promise<InviteJoinOutcome> {
     const history = stores.history ?? repositoryInviteHistoryStore;
     const { guildId, memberId, joinedAt, used } = input;
 
     const fake = await history.hasRealJoinSince(guildId, memberId, fakeWindowStart(joinedAt));
-    const credit = await recordInviteeJoin(guildId, memberId, used?.vanity ? null : used, joinedAt, stores.credits);
     const recorded = await history.record({
         guildId,
         inviteeId: memberId,
@@ -80,16 +108,15 @@ export async function processInviteJoin(
         fake,
     });
 
-    return { recorded, fake, credit };
+    return { recorded, fake };
 }
 
-/** A member left: their credit stops counting and their join is closed. Returns how they had joined. */
+/** A member left: their join is closed. Returns how they had joined. */
 export async function processInviteLeave(
     input: { guildId: string; memberId: string; leftAt: Date },
-    stores: { history?: InviteHistoryStore; credits?: InviteCreditStore } = {},
+    stores: { history?: InviteHistoryStore } = {},
 ): Promise<{ inviterId: string | null; source: InviteJoinSource } | null> {
     const history = stores.history ?? repositoryInviteHistoryStore;
-    await recordInviteeLeave(input.guildId, input.memberId, input.leftAt, stores.credits);
     return history.closeLatest(input.guildId, input.memberId, input.leftAt);
 }
 
@@ -103,17 +130,12 @@ export interface InviteStats {
     total: number;
     /** Real joins inside the rolling `recentWindowDays` window still in the server — "N invites this week". */
     recentJoins: number;
-    /** The live Invite reward bonus, from the same active credits `claimReward` counts. */
-    bonusBp: number;
 }
 
 export async function getInviteStats(guildId: string, inviterId: string, now: Date = new Date()): Promise<InviteStats> {
     const since = new Date(now.getTime() - INVITES_CONFIG.recentWindowDays * DAY_MS);
-    const [counts, activeCredits] = await Promise.all([
-        InviteJoinRepository.countsFor(guildId, inviterId, since),
-        getActiveInviteCount(guildId, inviterId, now),
-    ]);
-    return { ...counts, total: inviteTotal(counts), bonusBp: inviteBonusBp(activeCredits) };
+    const counts = await InviteJoinRepository.countsFor(guildId, inviterId, since);
+    return { ...counts, total: inviteTotal(counts) };
 }
 
 export interface InvitedMember {

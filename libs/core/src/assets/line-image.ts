@@ -7,9 +7,9 @@ import { isBrandedGuild } from "./branding";
 /**
  * The separator line image the bot posts (line channels, the activity panel, boost thank-yous).
  *
- * The one set with `/setline` wins; without one, the repository's `images/line.png` is used. Read
- * once and kept in memory — `setLineImage` / `resetLineImage` refresh it, so every sender picks up
- * a new line immediately without a restart.
+ * A server's own line (uploaded on the dashboard) wins; Robtic's own servers fall back to the bot-wide line (stored as
+ * `line`, else the repository's `images/line.png`). A server's line is kept for LINE_CACHE_MS, so a new upload shows
+ * within minutes without a restart.
  */
 
 export interface LineImage {
@@ -39,7 +39,8 @@ function getSharedLine(): Promise<LineImage | null> {
     return cached;
 }
 
-const perGuild = new Map<string, Promise<LineImage | null>>();
+const LINE_CACHE_MS = 5 * 60_000;
+const perGuild = new Map<string, { at: number; line: Promise<LineImage | null> }>();
 const guildKey = (guildId: string) => `line:${guildId}`;
 
 /**
@@ -49,46 +50,12 @@ const guildKey = (guildId: string) => `line:${guildId}`;
 export function getLineImage(guildId?: string | null): Promise<LineImage | null> {
     if (!guildId) return getSharedLine();
     let entry = perGuild.get(guildId);
-    if (!entry) {
-        entry = BranchAssetRepository.get(guildKey(guildId))
+    if (!entry || Date.now() - entry.at > LINE_CACHE_MS) {
+        const line = BranchAssetRepository.get(guildKey(guildId))
             .then(stored => (stored ? { data: Buffer.from(stored.data), name: stored.fileName } : null))
             .catch(err => { perGuild.delete(guildId); throw err; });
+        entry = { at: Date.now(), line };
         perGuild.set(guildId, entry);
     }
-    return entry.then(own => own ?? (isBrandedGuild(guildId) ? getSharedLine() : null));
-}
-
-/** Sets a server's own line (the dashboard writes it the same way). */
-export async function setGuildLineImage(guildId: string, data: Buffer, contentType: string, fileName: string, updatedBy: string): Promise<void> {
-    await BranchAssetRepository.set(guildKey(guildId), { data, contentType, fileName, updatedBy });
-    perGuild.set(guildId, Promise.resolve({ data, name: fileName }));
-}
-
-export async function resetGuildLineImage(guildId: string): Promise<boolean> {
-    const removed = await BranchAssetRepository.delete(guildKey(guildId));
-    perGuild.delete(guildId);
-    return removed;
-}
-
-/** Forget a server's cached line, e.g. after the dashboard changed it. */
-export function forgetGuildLine(guildId: string): void {
-    perGuild.delete(guildId);
-}
-
-/** File extension for the image types `/setline` accepts. */
-export function lineFileName(contentType: string): string | null {
-    const ext = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" }[contentType.split(";")[0]!.trim().toLowerCase()];
-    return ext ? `line.${ext}` : null;
-}
-
-export async function setLineImage(data: Buffer, contentType: string, fileName: string, updatedBy: string): Promise<void> {
-    await BranchAssetRepository.set(KEY, { data, contentType, fileName, updatedBy });
-    cached = Promise.resolve({ data, name: fileName });
-}
-
-/** Back to `images/line.png`. Returns whether a custom line was set. */
-export async function resetLineImage(): Promise<boolean> {
-    const removed = await BranchAssetRepository.delete(KEY);
-    cached = null;
-    return removed;
+    return entry.line.then(own => own ?? (isBrandedGuild(guildId) ? getSharedLine() : null));
 }

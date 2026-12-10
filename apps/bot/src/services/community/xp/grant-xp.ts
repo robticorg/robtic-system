@@ -3,10 +3,9 @@ import { ActivityRepository } from "@database/repositories/ActivityRepository";
 import { PeriodicStatRepository } from "@database/repositories";
 import { AI_MEANINGFUL_SKIP_CONFIDENCE } from "@constants";
 import { Logger } from "@logger";
-import { analyzeActivity } from "@core/ai";
+import { analyzeActivity } from "@core/xp";
 import { applyXpGain } from "./apply-xp-gain";
-import { randomXP } from "./random-xp";
-import { isOnXPCooldown } from "./is-on-xp-cooldown";
+import { randomXP, isOnXPCooldown } from "./rules";
 
 const CTX = "community:xp";
 

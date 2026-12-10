@@ -3,7 +3,7 @@ import { XP_CONFIG } from "@constants";
 import { Logger } from "@logger";
 import { QUEUES, claimCooldown, enqueue, isRedisConfigured, jobIds, newRequestId, releaseCooldown } from "@queue";
 import { grantXP, skippedByAi } from "./grant-xp";
-import { randomXP } from "./random-xp";
+import { randomXP } from "./rules";
 import type { XpGainResult } from "./apply-xp-gain";
 
 const CTX = "community:xp";

@@ -2,8 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from "disc
 import type { BotClient } from "@core/bot-client";
 import type { PunishType } from "@typings/punishment";
 import { COLORS, PUNISH_TITLES, PUNISH_PROOF_MESSAGES, PUNISH_EXTRA_NONE } from "@constants";
-import { shortcutButtonCustomId } from "./shortcut-custom-id";
-import { openProofRequest } from "./punish-request";
+import { openProofRequest, shortcutButtonCustomId } from "./punish-request";
 
 /** A fake prefix interaction can't showModal() — DM a real button instead, which can (see punish-shortcut-dm.ts). */
 export async function sendShortcutProofDM(

@@ -1,5 +1,5 @@
 import { PermissionFlagsBits, type Guild } from "discord.js";
-import type { InviteUseSnapshot } from "@core/rewards";
+import type { InviteUseSnapshot } from "@core/invites";
 
 /**
  * The last-seen use count of every invite in each guild — the "before" half of the diff that tells
