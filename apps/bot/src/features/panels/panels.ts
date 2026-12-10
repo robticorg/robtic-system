@@ -1,11 +1,8 @@
 import { defineFeature } from "@typings/feature";
 
 /**
- * Reusable message panels — rules, activity-system pickers, project boards — defined in
- * `definitions/` and posted into a channel with `/panels send`.
- *
- * `default-on`: the command does nothing until someone sends a panel, and the definitions are
- * static, so there is nothing to consent to.
+ * Message panels: the server's own panels made on the dashboard (Panels page; the bot answers their buttons), and
+ * the static Robtic activity-system panel already posted in Robtic's server.
  */
 export const panelsFeature = defineFeature({
     key: "panels",

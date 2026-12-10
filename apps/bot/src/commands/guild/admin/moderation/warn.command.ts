@@ -8,20 +8,14 @@ import {
 } from "discord.js";
 import type { BotClient } from "@core/bot-client";
 import { COLORS, MEMBER_PUNISHMENTS } from "@constants";
+import { setLevelRole, addPunishRole } from "@bot/utils/moderation/punish-roles";
 import { PunishConfigRepository, PunishmentRepository, ReasonRepository } from "@database/repositories";
 import { cleanWarnSteps, parseWarnNo, stepAt, warnChoice } from "@constants/warnings";
 import { runWarnStep } from "@bot/utils/moderation/warn-steps";
 import { L, errorText } from "@utils";
 import { getUserLang, t } from "@bot/utils/lang";
 import { canActOn } from "@bot/utils/moderation/hierarchy";
-import { needsProof, buildProofModal, openProofRequest, sendShortcutProofDM, awardPunishPoints } from "@bot/utils/moderation/punish-flow";
-
-/** Swaps the member's punishment-step role for the one their level now reaches. */
-async function applyLevelRole(member: GuildMember, roleId: string | null): Promise<void> {
-    const ladder = new Set<string>(Object.values(MEMBER_PUNISHMENTS).map(p => p.id));
-    for (const [, role] of member.roles.cache.filter(r => ladder.has(r.id))) await member.roles.remove(role).catch(() => null);
-    if (roleId) await member.roles.add(roleId).catch(() => null);
-}
+import { needsProof, buildProofModal, openProofRequest, sendShortcutProofDM } from "@bot/utils/moderation/punish-flow";
 
 /**
  * Why a moderator may not punish this member, or null when they may: not themselves, not a bot, not someone at or
@@ -64,12 +58,12 @@ export async function executeWarn(
     const levelInfo = PunishmentRepository.getLevelInfo(newLevel);
 
     if (member) {
-        await applyLevelRole(member, levelInfo.roleId);
+        await setLevelRole(member, levelInfo.roleId);
         if (newLevel >= MEMBER_PUNISHMENTS.tempMute.level && newLevel < MEMBER_PUNISHMENTS.tempBan.level) {
             await member.timeout(24 * 60 * 60 * 1000, `Auto-mute: punishment level ${newLevel}`).catch(() => null);
         }
         if (newLevel >= MEMBER_PUNISHMENTS.permBan.level) {
-            await member.roles.add(MEMBER_PUNISHMENTS.permBan.id).catch(() => null);
+            await addPunishRole(member, MEMBER_PUNISHMENTS.permBan.id);
         }
     }
 
@@ -104,9 +98,6 @@ export async function executeWarn(
             ...(stepText ? [{ name: L("Automatic action", "إجراء تلقائي"), value: stepText }] : []),
         )
         .setTimestamp();
-
-    const moderator = await client.users.fetch(moderatorId).catch(() => null);
-    await awardPunishPoints(guildId, moderatorId, moderator?.username ?? moderatorId, "warn");
 
     return { embed, caseId, warnNo, newLevel, levelInfo };
 }
@@ -185,7 +176,7 @@ export default {
             await PunishmentRepository.removeWarn(guildId, warnNo, interaction.user.id, why);
             const newLevel = await PunishmentRepository.getPunishmentLevel(guildId, target.id);
             const levelInfo = PunishmentRepository.getLevelInfo(newLevel);
-            if (member) await applyLevelRole(member, levelInfo.roleId);
+            if (member) await setLevelRole(member, levelInfo.roleId);
             const left = (await PunishmentRepository.activeWarns(guildId, target.id)).length;
 
             await interaction.editReply({

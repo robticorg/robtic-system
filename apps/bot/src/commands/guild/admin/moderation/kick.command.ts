@@ -6,10 +6,9 @@ import {
     type ChatInputCommandInteraction,
     type GuildMember,
 } from "discord.js";
-import { AUDIT_MESSAGES as AUDIT, COLORS, MODERATION_ACTION_MESSAGES as MSG } from "@constants";
+import { COLORS, MODERATION_ACTION_MESSAGES as MSG } from "@constants";
 import { L, errorText } from "@utils";
 import type { BotClient } from "@core/bot-client";
-import { recordSecurityEvent } from "@bot/utils/moderation/security";
 import { canActOn } from "@bot/utils/moderation/hierarchy";
 
 /**
@@ -36,7 +35,7 @@ export default {
         }
 
         const target = interaction.options.getUser("target", true);
-        const reason = interaction.options.getString("reason")?.trim() || AUDIT.noReasonProvided;
+        const reason = interaction.options.getString("reason")?.trim() || L("No reason given", "بدون سبب");
         const refuse = (content: string) => interaction.reply({ content: errorText(content), flags: MessageFlags.Ephemeral });
 
         if (target.id === interaction.user.id) return void await refuse(L("You can't kick yourself.", "ما تقدر تطرد نفسك."));
@@ -64,23 +63,13 @@ export default {
                     .setTitle(L("👢 Member kicked", "👢 تم طرد عضو"))
                     .setColor(COLORS.moderation)
                     .addFields(
-                        { name: AUDIT.targetFieldName, value: `<@${target.id}> (${target.id})` },
+                        { name: L("Target", "المستهدف"), value: `<@${target.id}> (${target.id})` },
                         { name: L("Moderator", "المشرف"), value: `<@${interaction.user.id}> (${interaction.user.id})` },
-                        { name: AUDIT.reasonFieldName, value: reason },
+                        { name: L("Reason", "السبب"), value: reason },
                     )
                     .setTimestamp(),
             ],
         });
 
-
-        await recordSecurityEvent({
-            client,
-            guild,
-            event: "kick",
-            executorId: interaction.user.id,
-            targetId: target.id,
-            source: "command:/kick",
-            details: reason,
-        });
     },
 };

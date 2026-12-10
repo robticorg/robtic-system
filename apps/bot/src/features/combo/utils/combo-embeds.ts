@@ -1,7 +1,7 @@
 import { EmbedBuilder, type Guild } from "discord.js";
-import { COLORS, COMBO_CONFIG, type ComboLeaderboardPeriod, type ComboLeaderboardType } from "@constants";
+import { COLORS, type ComboLeaderboardPeriod, type ComboLeaderboardType } from "@constants";
 import { L, bilingual, currentLang, formatDuration } from "@utils";
-import { ComboSettingsRepository, ComboRepository, ComboUserStatsRepository } from "@database/repositories";
+import { ComboRepository, ComboUserStatsRepository } from "@database/repositories";
 import { getUserHighestCombo } from "@core/combo";
 import { getUserComboRank } from "../functions/combo";
 import { heatStatusLabel } from "../functions/heat";
@@ -147,17 +147,3 @@ export async function buildServerRecordsEmbed(guild: Guild): Promise<EmbedBuilde
     );
 }
 
-export async function buildSettingsEmbed(guild: Guild): Promise<EmbedBuilder> {
-    const settings = await ComboSettingsRepository.get(guild.id);
-    const roleId = settings?.championRoleId;
-    const role = roleId ? guild.roles.cache.get(roleId) : null;
-
-    const min = settings?.minScorePerMessage ?? COMBO_CONFIG.minScorePerMessage;
-    const max = settings?.maxScorePerMessage ?? COMBO_CONFIG.maxScorePerMessage;
-    const isCustom = settings?.minScorePerMessage != null || settings?.maxScorePerMessage != null;
-
-    return baseEmbed(L("<:setting:1578749030282821693> Combo settings", "<:setting:1578749030282821693> إعدادات الكومبو")).addFields(
-        { name: L("Champion role", "رتبة البطل"), value: role ? `${role}` : L("Not set", "غير مُعدة") },
-        { name: L("Combo points per message", "نقاط الكومبو لكل رسالة"), value: `${min} — ${max}${isCustom ? "" : L(" (default)", " (افتراضي)")}` },
-    );
-}

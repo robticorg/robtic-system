@@ -33,7 +33,7 @@ export async function submitInviteJoin(guild: Guild, memberId: string, used: (De
     }
 
     const outcome = await processInviteJoin({ guildId: guild.id, memberId, joinedAt, used });
-    if (outcome.recorded) await announceJoin(guild, memberId, used, requestId);
+    if (outcome.recorded) await announceJoin(guild, memberId, used);
 }
 
 export async function submitInviteLeave(guild: Guild, memberId: string, memberName: string, leftAt: Date): Promise<void> {

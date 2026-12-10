@@ -9,19 +9,6 @@ export class UserRepository {
         return user;
     }
 
-    static async getPreferredLang(discordId: string): Promise<"en" | "ar" | null> {
-        const user = await User.findOne({ discordId });
-        return user?.preferredLang ?? null;
-    }
-
-    static async setPreferredLang(discordId: string, username: string, lang: "en" | "ar"): Promise<IUser> {
-        return User.findOneAndUpdate(
-            { discordId },
-            { $set: { preferredLang: lang }, $setOnInsert: { username } },
-            { upsert: true, returnDocument: "after" }
-        ) as Promise<IUser>;
-    }
-
     static async getDisplayName(discordId: string): Promise<string | null> {
         const user = await User.findOne({ discordId });
         return user?.displayName ?? null;

@@ -1,4 +1,4 @@
-import { getEmojiOverride } from "../../shared/src/remote-config";
+import { getEmojiOverride } from "@shared/remote-config";
 import { currentGuildId } from "../../utils/src/lang-context";
 
 /**

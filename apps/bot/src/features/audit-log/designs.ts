@@ -12,11 +12,6 @@ export const AUDIT_COLORS: Record<AuditCategory, string> = {
 };
 
 /** Placeholders every design can use (the dashboard lists the same ones). */
-export const AUDIT_PLACEHOLDERS = [
-    "{event}", "{summary}", "{details}", "{actor}", "{actor.id}", "{actor.name}", "{target}", "{target.id}", "{target.name}", "{channel}", "{type}",
-    "{reason}", "{changes}", "{before}", "{after}", "{time}", "{server}", "{message.content}", "{invite.code}",
-] as const;
-
 /** The Details button under a log message (dashboard → Logs → each category). */
 export interface DetailsButton { show: boolean; label: string; emoji: string; style: "primary" | "secondary" | "success" | "danger" }
 export const DEFAULT_DETAILS_BUTTON: DetailsButton = { show: true, label: "Details", emoji: "", style: "secondary" };

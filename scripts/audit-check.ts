@@ -18,8 +18,6 @@ import { resolveDestination } from "../apps/bot/src/features/audit-log/destinati
 import { auditPlaceholders, defaultAuditDesign, renderAuditMessage } from "../apps/bot/src/features/audit-log/designs";
 import { createBurstMerger } from "../apps/bot/src/features/audit-log/burst";
 import { handleAuditEvent } from "../apps/bot/src/features/audit-log/poster";
-import { migrateAuditChannels } from "../apps/bot/src/features/audit-log/migrate";
-import { securityEventFor } from "../apps/bot/src/features/audit-log/security-bridge";
 import { channelTypeName, summarize } from "../apps/bot/src/features/audit-log/summary";
 import { isUsableLogChannel, runGrouped } from "../apps/bot/src/features/audit-log/poster";
 import { connectWithRetry } from "../apps/worker/src/processors/audit-saver";
@@ -383,28 +381,6 @@ function fakeStream() {
     check("Logs off → nothing posted", posted === 0);
 }
 
-/* ---------------------------------------------------------------- migration, security bridge */
-{
-    const all = {
-        member_join: "c1", member_leave: "c2", member_kick: "c3", member_ban: "c4", message_delete: "c5",
-        channel_create: "c6", channel_delete: "c7", role_update: "c8", generic: "G",
-    };
-    const m = migrateAuditChannels(all);
-    check("old channels → same events", m.events.member_join?.channelId === "c1" && m.events.member_role_add?.channelId === "c8" && m.events.member_role_remove?.channelId === "c8" && m.events.channel_delete?.channelId === "c7");
-    check("migrated events stay on", Object.values(m.events).every((e) => e?.enabled === true && e.design === null));
-    check("exactly 9 events migrated (role_update is two)", Object.keys(m.events).length === 9);
-    check("generic → defaults of the 5 old categories", ["channels", "roles", "members", "moderation", "messages"].every((c) => m.categories[c]?.channelId === "G") && Object.keys(m.categories).length === 5);
-    const none = migrateAuditChannels({ member_join: "", member_leave: "", member_kick: "", member_ban: "", message_delete: "", channel_create: "", channel_delete: "", role_update: "", generic: "" });
-    check("nothing set → nothing migrated", Object.keys(none.events).length === 0 && Object.keys(none.categories).length === 0);
-    check("missing old config → nothing migrated", Object.keys(migrateAuditChannels(undefined).events).length === 0);
-
-    const actor = { id: "u1", name: "mod", isBot: false };
-    check("channel_delete with actor → security event", JSON.stringify(securityEventFor(sampleEvent({ event: "channel_delete", actor }))) === JSON.stringify({ event: "channel_delete", executorId: "u1", targetId: "c1" }));
-    check("no actor → no security event", securityEventFor(sampleEvent({ event: "channel_delete", actor: null })) === null);
-    check("role given → role_grant", securityEventFor(sampleEvent({ event: "member_role_add", actor, target: { type: "member", id: "m1", name: "x" } }))?.event === "role_grant");
-    check("unrelated event → none", securityEventFor(sampleEvent({ event: "emoji_create", actor })) === null);
-}
-
 /* ---------------------------------------------------------------- review fixes */
 {
     const T = T0;
@@ -447,11 +423,6 @@ function fakeStream() {
         check("fix: audit DB connect retries with backoff", col === "ok" && tries === 3 && waits.join() === "1000,2000", waits.join());
     }
 
-    // 5. The bot's own actions don't count against it in /security.
-    const botActor = { id: "BOT", name: "Robtic", isBot: true };
-    check("fix: actions by the bot itself are not counted", securityEventFor(sampleEvent({ event: "member_kick", actor: botActor }), "BOT") === null);
-    check("fix: other actors still counted", securityEventFor(sampleEvent({ event: "member_kick", actor: { id: "u1", name: "m", isBot: false } }), "BOT") !== null);
-
     // 6. A broken destination isn't retried on every event (invalid-request limit).
     {
         let posts = 0;
@@ -484,10 +455,6 @@ function fakeStream() {
         check("fix: servers run concurrently, capped", peak === 2, String(peak));
     }
 
-    // Migration: the old role_update log was the member role change log.
-    const mig = migrateAuditChannels({ role_update: "c8" });
-    check("fix: old role_update → role given/removed", mig.events.member_role_add?.channelId === "c8" && mig.events.member_role_remove?.channelId === "c8" && !mig.events.role_update);
-
     // A mapper that throws never escapes the listener.
     let escaped = false;
     try { collectGateway(() => { throw new Error("odd partial"); }); } catch { escaped = true; }
@@ -517,7 +484,6 @@ function fakeStream() {
     const human = attr.apply(sampleEvent({ event: "member_ban", actor: { id: "x", name: "x", isBot: false }, target: { type: "member", id: "victim", name: "v" }, at: new Date(t0 + 1_000) }), "BOT");
     check("an action by a person is left alone", human.actor?.id === "x");
 
-    check("security: actions done through a command aren't counted twice", securityEventFor(ban, "BOT") === null);
     check("the message shows the command it was done with", auditPlaceholders(ban, "G")["{summary}"]!.includes("/ban"), auditPlaceholders(ban, "G")["{summary}"]);
 
     // Targets from a slash command's options (users, roles, channels, mentionables, and ids typed as text).

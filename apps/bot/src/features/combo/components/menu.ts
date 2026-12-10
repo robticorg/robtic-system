@@ -1,4 +1,4 @@
-import { StringSelectMenuInteraction, MessageFlags, type GuildMember } from "discord.js";
+import { StringSelectMenuInteraction, MessageFlags } from "discord.js";
 import type { ComponentHandler } from "@typings/command";
 import type { BotClient } from "@core/bot-client";
 import {
@@ -7,15 +7,11 @@ import {
     buildHistoryEmbed,
     buildLeaderboardEmbed,
     buildServerRecordsEmbed,
-    buildSettingsEmbed,
 } from "../utils/combo-embeds";
 import {
     buildComboNavRow,
     buildComboLeaderboardRows,
-    buildComboSettingsRow,
-    buildComboPointsButtonRow,
     verifyInvoker,
-    isComboAdmin,
     type ComboPage,
 } from "../utils/combo-components";
 
@@ -36,21 +32,13 @@ export const comboMenuHandler: ComponentHandler<StringSelectMenuInteraction> = {
         await interaction.deferUpdate();
 
         const page = interaction.values[0] as ComboPage;
-        const member = interaction.member as GuildMember | null;
-        const isAdmin = await isComboAdmin(interaction.user.id, member);
-
-        if (page === "settings" && !isAdmin) {
-            await interaction.followUp({ content: L("You can't view the combo settings.", "ليس لديك صلاحية لعرض إعدادات الكومبو."), flags: MessageFlags.Ephemeral }).catch(() => null);
-            return;
-        }
-
         const target = {
             id: interaction.user.id,
             username: interaction.user.username,
             avatarUrl: interaction.user.displayAvatarURL({ size: 256 }),
         };
 
-        const nav = buildComboNavRow(invokerId, isAdmin);
+        const nav = buildComboNavRow(invokerId);
 
         switch (page) {
             case "status": {
@@ -77,13 +65,6 @@ export const comboMenuHandler: ComponentHandler<StringSelectMenuInteraction> = {
             case "records": {
                 const embed = await buildServerRecordsEmbed(guild);
                 await interaction.editReply({ embeds: [embed], components: [nav] });
-                return;
-            }
-            case "settings": {
-                const embed = await buildSettingsEmbed(guild);
-                const settingsRow = buildComboSettingsRow(invokerId);
-                const pointsRow = buildComboPointsButtonRow(invokerId);
-                await interaction.editReply({ embeds: [embed], components: [nav, settingsRow, pointsRow] });
                 return;
             }
         }

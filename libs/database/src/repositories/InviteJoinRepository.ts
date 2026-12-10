@@ -1,4 +1,5 @@
 import { InviteJoin, type IInviteJoin, type InviteJoinSource } from "@database/models/InviteJoin";
+import { isDuplicateKey } from "../duplicate-key";
 
 /** Rows written before `fake` existed have no field at all, so "real" is `$ne: true`, not `false`. */
 const REAL = { fake: { $ne: true } } as const;
@@ -29,7 +30,7 @@ export class InviteJoinRepository {
             await InviteJoin.create({ ...entry, leftAt: null });
             return true;
         } catch (err) {
-            if ((err as { code?: number }).code === 11000) return false;
+            if (isDuplicateKey(err)) return false;
             throw err;
         }
     }
@@ -37,15 +38,6 @@ export class InviteJoinRepository {
     /** Whether the member has a real join at or after `since` — i.e. whether a join now would be fake. */
     static async hasRealJoinSince(guildId: string, inviteeId: string, since: Date): Promise<boolean> {
         return (await InviteJoin.exists({ guildId, inviteeId, ...REAL, joinedAt: { $gte: since } })) !== null;
-    }
-
-    /** The member left — closes their most recent open join and returns it (`null` if none was open). */
-    static async markLeft(guildId: string, inviteeId: string, at: Date): Promise<IInviteJoin | null> {
-        return InviteJoin.findOneAndUpdate(
-            { guildId, inviteeId, leftAt: null },
-            { $set: { leftAt: at } },
-            { sort: { joinedAt: -1 } }
-        );
     }
 
     /**

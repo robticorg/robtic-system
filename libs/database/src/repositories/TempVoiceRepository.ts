@@ -66,11 +66,6 @@ export class TempVoiceRepository {
         await TempVoiceRoom.updateOne({ channelId, closedAt: null }, { $set: { closedAt: new Date(), members: 0 } });
     }
 
-    /** Whether a channel is (or was) a temp room: the audit log skips their create/delete. */
-    static async isRoom(channelId: string): Promise<boolean> {
-        return Boolean(await TempVoiceRoom.exists({ channelId }));
-    }
-
     /* ------------------------------------------------------------------ remembered settings */
 
     static async pref(guildId: string, userId: string): Promise<ITempVoicePref | null> {

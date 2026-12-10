@@ -91,7 +91,7 @@ export const punishModalHandler: ComponentHandler<ModalSubmitInteraction> = {
             ? await executeWarn(client, guildId, targetId, targetUser.username, reason, interaction.user.id, targetMember)
             : type === "mute"
                 ? await executeMute(client, guildId, targetId, targetUser.username, reason, interaction.user.id, targetMember, muteHours * 3_600_000)
-                : await executeBan(client, guildId, targetId, targetUser.username, reason, interaction.user.id, targetMember, jail.permanent, jail.days, guild);
+                : await executeBan(client, guildId, targetId, targetUser.username, reason, interaction.user.id, targetMember, jail.permanent, jail.days);
         await interaction.editReply({ embeds: [result.embed] });
     },
 };

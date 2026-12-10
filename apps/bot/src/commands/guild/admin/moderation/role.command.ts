@@ -13,7 +13,6 @@ import {
 import type { BotClient } from "@core/bot-client";
 import { MODERATION_ACTION_MESSAGES as MSG } from "@constants";
 import { L } from "@utils";
-import { recordSecurityEvent } from "@bot/utils/moderation/security";
 import { canActOn, checkRoleAssignable } from "@bot/utils/moderation/hierarchy";
 
 type Who = "human" | "bot" | "both";
@@ -22,20 +21,6 @@ type Who = "human" | "bot" | "both";
 const running = new Set<string>();
 const PROGRESS_EVERY_MS = 3000;
 const n = (x: number) => x.toLocaleString("en-US");
-
-async function auditRoleChange(
-    interaction: ChatInputCommandInteraction,
-    client: BotClient,
-    target: GuildMember,
-    role: Role,
-    granted: boolean,
-): Promise<void> {
-    const guild = interaction.guild!;
-    await recordSecurityEvent({
-        client, guild, event: granted ? "role_grant" : "role_remove", executorId: interaction.user.id, targetId: target.id,
-        source: `command:/role ${interaction.options.getSubcommand()}`, details: `${role.name} (${role.id})`,
-    });
-}
 
 export default {
     scope: "guild",
@@ -70,7 +55,7 @@ export default {
 
     requiredPermission: 60,
 
-    async run(interaction: ChatInputCommandInteraction, client: BotClient) {
+    async run(interaction: ChatInputCommandInteraction, _client: BotClient) {
         const guild = interaction.guild;
         const refuse = (content: string) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
         if (!guild) return void await refuse(MSG.guildOnly);
@@ -82,7 +67,7 @@ export default {
         const blocked = checkRoleAssignable(guild, executor, role);
         if (blocked) return void await refuse(blocked);
 
-        if (sub === "multiple") return void await runMultiple(interaction, client, executor, role);
+        if (sub === "multiple") return void await runMultiple(interaction, executor, role);
 
         const targetUser = interaction.options.getUser("user", true);
         const target = guild.members.cache.get(targetUser.id) ?? await guild.members.fetch(targetUser.id).catch(() => null);
@@ -107,7 +92,6 @@ export default {
         await interaction.editReply({
             content: sub === "give" ? MSG.roleGiven(targetUser.username, role.name) : MSG.roleRemoved(targetUser.username, role.name),
         });
-        await auditRoleChange(interaction, client, target, role, sub === "give");
     },
 };
 
@@ -116,7 +100,7 @@ export default {
  * those with, or without, another role). Starts at once, shows progress with a Stop button, and writes one summary to
  * the audit log instead of one entry per member.
  */
-async function runMultiple(interaction: ChatInputCommandInteraction, client: BotClient, executor: GuildMember, role: Role) {
+async function runMultiple(interaction: ChatInputCommandInteraction, executor: GuildMember, role: Role) {
     const guild = interaction.guild!;
     const adding = interaction.options.getString("type", true) === "add";
     const who = interaction.options.getString("who", true) as Who;
@@ -221,11 +205,6 @@ async function runMultiple(interaction: ChatInputCommandInteraction, client: Bot
             content: `${head} ${line()}`
                 + (protectedCount ? `\n${L(`${n(protectedCount)} skipped: their highest role is at or above yours.`, `${n(protectedCount)} تم تخطيهم: رتبتهم أعلى من رتبتك أو تساويها.`)}` : ""),
             components: [],
-        });
-
-        await recordSecurityEvent({
-            client, guild, event: adding ? "role_grant" : "role_remove", executorId: interaction.user.id,
-            source: "command:/role multiple", details: `${role.name} (${role.id}) · ${done} member(s)${stopped ? " · stopped" : ""}`,
         });
     } finally {
         running.delete(guild.id);

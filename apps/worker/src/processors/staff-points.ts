@@ -1,6 +1,6 @@
 import { UnrecoverableError } from "bullmq";
 import { StaffApiRejected, isStaffMessagePointsEnabled, sendMessageMilestone } from "@core/staff-api";
-import type { StaffPointJob } from "@queue";
+import { SNOWFLAKE, type StaffPointJob } from "@queue";
 
 /**
  * The `staff-points` queue: one staff point per 100 messages, sent to the external staff API.
@@ -8,7 +8,6 @@ import type { StaffPointJob } from "@queue";
  * retrying, so it fails permanently. The API's idempotency key makes a retried send harmless.
  */
 
-const SNOWFLAKE = /^\d{17,20}$/;
 
 export async function processStaffPointJob(
     job: StaffPointJob,

@@ -33,5 +33,13 @@ export class DiscordErrorHandler {
         this.client.on(Events.ShardError, (err, shardId) => {
             Logger.error(`[Shard ${shardId} Error] ${err}`, this.client.botName);
         });
+
+        this.client.on(Events.ShardDisconnect, (event, shardId) => {
+            Logger.error(`Shard ${shardId} disconnected: ${event.code} - ${event.reason}`, this.client.botName);
+        });
+
+        this.client.on(Events.ShardReconnecting, (shardId) => {
+            Logger.warn(`Shard ${shardId} reconnecting...`, this.client.botName);
+        });
     }
 }

@@ -1,80 +1,22 @@
+import type { Document } from "mongoose";
 import { XPSettings, type IXPSettings } from "@database/models/XPSettings";
 
+/**
+ * Levels & XP settings are written by the dashboard and read on every message (excluded channels, allowed roles), so
+ * each server's settings are read once a minute and served from that copy.
+ */
+const CACHE_TTL_MS = 60_000;
+export type XPSettingsData = Omit<IXPSettings, keyof Document>;
+const cache = new Map<string, { at: number; settings: Promise<XPSettingsData | null> }>();
+
 export class XPSettingsRepository {
-    static async get(guildId: string): Promise<IXPSettings | null> {
-        return XPSettings.findOne({ guildId });
-    }
-
-    static async getOrCreate(guildId: string): Promise<IXPSettings> {
-        let settings = await XPSettings.findOne({ guildId });
-        if (!settings) {
-            settings = await XPSettings.create({ guildId });
-        }
+    /** The server's XP settings (read-only copy, at most a minute old), or null when it has none. */
+    static get(guildId: string): Promise<XPSettingsData | null> {
+        const hit = cache.get(guildId);
+        if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.settings;
+        const settings = XPSettings.findOne({ guildId }).lean<XPSettingsData>().exec()
+            .catch(err => { cache.delete(guildId); throw err; });
+        cache.set(guildId, { at: Date.now(), settings });
         return settings;
-    }
-
-    static async setDecayEnabled(guildId: string, enabled: boolean): Promise<IXPSettings> {
-        return XPSettings.findOneAndUpdate(
-            { guildId },
-            { decayEnabled: enabled },
-            { upsert: true, returnDocument: "after" }
-        );
-    }
-
-    static async addExcludedChannel(guildId: string, channelId: string): Promise<IXPSettings> {
-        return XPSettings.findOneAndUpdate(
-            { guildId },
-            { $addToSet: { excludedChannels: channelId } },
-            { upsert: true, returnDocument: "after" }
-        );
-    }
-
-    static async removeExcludedChannel(guildId: string, channelId: string): Promise<IXPSettings> {
-        return XPSettings.findOneAndUpdate(
-            { guildId },
-            { $pull: { excludedChannels: channelId } },
-            { upsert: true, returnDocument: "after" }
-        );
-    }
-
-    static async addSupportChannel(guildId: string, channelId: string): Promise<IXPSettings> {
-        return XPSettings.findOneAndUpdate(
-            { guildId },
-            { $addToSet: { supportChannels: channelId } },
-            { upsert: true, returnDocument: "after" }
-        );
-    }
-
-    static async removeSupportChannel(guildId: string, channelId: string): Promise<IXPSettings> {
-        return XPSettings.findOneAndUpdate(
-            { guildId },
-            { $pull: { supportChannels: channelId } },
-            { upsert: true, returnDocument: "after" }
-        );
-    }
-
-    static async addStaffChannel(guildId: string, channelId: string): Promise<IXPSettings> {
-        return XPSettings.findOneAndUpdate(
-            { guildId },
-            { $addToSet: { staffChannels: channelId } },
-            { upsert: true, returnDocument: "after" }
-        );
-    }
-
-    static async removeStaffChannel(guildId: string, channelId: string): Promise<IXPSettings> {
-        return XPSettings.findOneAndUpdate(
-            { guildId },
-            { $pull: { staffChannels: channelId } },
-            { upsert: true, returnDocument: "after" }
-        );
-    }
-
-    /** Passing null clears it, which stops level-ups being announced publicly. */
-    static async setLevelUpChannel(guildId: string, channelId: string | null): Promise<IXPSettings> {
-        return XPSettings.findOneAndUpdate(
-            { guildId },
-            channelId ? { levelUpChannelId: channelId } : { $unset: { levelUpChannelId: "" } },
-            { upsert: true, returnDocument: "after" }
-        ) as Promise<IXPSettings>;
     }
 }

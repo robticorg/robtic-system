@@ -2,8 +2,6 @@ import type { FeatureComponentIndex } from "@typings/feature";
 import { registerProfileTab } from "@core/profile";
 import { comboMenuHandler } from "./components/menu";
 import { comboLeaderboardPeriodHandler, comboLeaderboardTypeHandler } from "./components/leaderboard-controls";
-import { comboSettingsPointsOpenHandler, comboSettingsPointsModalHandler } from "./components/settings-points";
-import { comboSettingsRoleHandler } from "./components/settings-role";
 import { buildStatusEmbed } from "./utils/combo-embeds";
 
 /**
@@ -22,8 +20,5 @@ export default {
         comboMenuHandler,
         comboLeaderboardPeriodHandler,
         comboLeaderboardTypeHandler,
-        comboSettingsPointsOpenHandler,
-        comboSettingsPointsModalHandler,
-        comboSettingsRoleHandler,
     ],
 } satisfies FeatureComponentIndex;

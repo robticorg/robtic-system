@@ -1,6 +1,6 @@
 import IORedis from "ioredis";
 import type { Client } from "discord.js";
-import { onShutdown } from "@internal-api";
+import { onShutdown } from "@core/shutdown";
 import { Logger } from "@logger";
 import { isRedisConfigured } from "@queue";
 import { PointsRepository } from "@database/repositories";

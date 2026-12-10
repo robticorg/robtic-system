@@ -9,23 +9,17 @@ import {
 } from "discord.js";
 import type { BotClient } from "@core/bot-client";
 import { COLORS, MEMBER_PUNISHMENTS } from "@constants";
+import { setLevelRole, addPunishRole } from "@bot/utils/moderation/punish-roles";
 import { PunishmentRepository, ReasonRepository } from "@database/repositories";
 import { L, errorText } from "@utils";
 import { getUserLang, t } from "@bot/utils/lang";
 import { getLogChannel } from "@bot/utils/server-log";
-import { needsProof, buildProofModal, openProofRequest, sendShortcutProofDM, awardPunishPoints } from "@bot/utils/moderation/punish-flow";
+import { needsProof, buildProofModal, openProofRequest, sendShortcutProofDM } from "@bot/utils/moderation/punish-flow";
 import { punishBlocker } from "./warn.command";
 
 /** Discord's timeout ceiling is 28 days. */
 export const MUTE_MAX_HOURS = 28 * 24;
 const DEFAULT_HOURS = 24;
-
-/** Swaps the member's punishment-step role for the one their level now reaches. */
-async function applyLevelRole(member: GuildMember, roleId: string | null): Promise<void> {
-    const ladder = new Set<string>(Object.values(MEMBER_PUNISHMENTS).map(p => p.id));
-    for (const [, role] of member.roles.cache.filter(r => ladder.has(r.id))) await member.roles.remove(role).catch(() => null);
-    if (roleId) await member.roles.add(roleId).catch(() => null);
-}
 
 export async function executeMute(
     client: BotClient,
@@ -54,9 +48,9 @@ export async function executeMute(
 
     let timedOut = false;
     if (member) {
-        await applyLevelRole(member, levelInfo.roleId);
+        await setLevelRole(member, levelInfo.roleId);
         timedOut = await member.timeout(durationMs, `Mute: ${reason}`.slice(0, 512)).then(() => true, () => false);
-        if (newLevel >= MEMBER_PUNISHMENTS.permBan.level) await member.roles.add(MEMBER_PUNISHMENTS.permBan.id).catch(() => null);
+        if (newLevel >= MEMBER_PUNISHMENTS.permBan.level) await addPunishRole(member, MEMBER_PUNISHMENTS.permBan.id);
     }
 
     const durationHours = Math.round(durationMs / 3_600_000);
@@ -91,9 +85,6 @@ export async function executeMute(
 
     const noticeChannel = await getLogChannel(client, "punishments_notice", guildId) as TextChannel | null;
     if (noticeChannel) await noticeChannel.send({ embeds: [logEmbed] }).catch(() => null);
-
-    const moderator = await client.users.fetch(moderatorId).catch(() => null);
-    await awardPunishPoints(guildId, moderatorId, moderator?.username ?? moderatorId, "mute");
 
     return { embed: logEmbed, caseId, newLevel, levelInfo };
 }
@@ -221,7 +212,7 @@ export default {
             const levelInfo = PunishmentRepository.getLevelInfo(newLevel);
             if (member) {
                 await member.timeout(null, `Appeal: ${reason}`.slice(0, 512)).catch(() => null);
-                await applyLevelRole(member, levelInfo.roleId);
+                await setLevelRole(member, levelInfo.roleId);
             }
 
             await interaction.editReply({

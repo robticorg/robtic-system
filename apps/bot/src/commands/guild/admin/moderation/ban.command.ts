@@ -6,8 +6,8 @@ import {
     type GuildMember,
 } from "discord.js";
 import type { BotClient } from "@core/bot-client";
-import { AUDIT_MESSAGES as AUDIT, MODERATION_ACTION_MESSAGES as MSG } from "@constants";
-import { recordSecurityEvent } from "@bot/utils/moderation/security";
+import { MODERATION_ACTION_MESSAGES as MSG } from "@constants";
+import { L } from "@utils";
 import { canActOn } from "@bot/utils/moderation/hierarchy";
 
 /**
@@ -41,7 +41,7 @@ export default {
         }
 
         const target = interaction.options.getUser("target", true);
-        const reason = interaction.options.getString("reason")?.trim() || AUDIT.noReasonProvided;
+        const reason = interaction.options.getString("reason")?.trim() || L("No reason given", "بدون سبب");
         const refuse = (content: string) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
         if (target.id === interaction.user.id) return void await refuse(MSG.banSelf);
@@ -67,15 +67,5 @@ export default {
 
         await interaction.editReply({ content: MSG.banned(target.tag, target.id, reason) });
 
-
-        await recordSecurityEvent({
-            client,
-            guild,
-            event: "ban",
-            executorId: interaction.user.id,
-            targetId: target.id,
-            source: "command:/ban",
-            details: reason,
-        });
     },
 };

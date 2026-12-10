@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ContainerBuilder, SeparatorBuilder, StringSelectMenuBuilder, StringSelectMenuOptionBuilder } from "discord.js";
-import type { PanelDefinition } from "../registry";
+import type { PanelDefinition } from "@typings/panel";
 
 export interface ActivityOption {
     /** Select menu option value — also the customId suffix routed to in the component handler. */

@@ -1,3 +1,6 @@
+/** 1 basis point = 0.01%. Whole-number rate math avoids float drift. */
+export const BP_SCALE = 10_000;
+
 export const XP_CONFIG = {
     minPerMessage: 5,
     maxPerMessage: 15,

@@ -2,7 +2,7 @@ import { ActivityLogRepository, ActivityRepository, PeriodicStatRepository } fro
 import type { ActivityLogType } from "@database/models/ActivityLog";
 import { COMBO_LEADERBOARD_PERIODS, type ComboLeaderboardPeriod } from "@constants";
 import { periodKeyFor } from "@utils";
-import { calculateLevel } from "./calculate-level";
+import { calculateLevel } from "./levels";
 
 /**
  * Queued chat XP — what the worker does with one `xp` job. The Gateway has already decided the

@@ -1,5 +1,4 @@
-import type { Guild } from "discord.js";
-import { ComboSettingsRepository } from "@database/repositories";
+import type { Guild, Role } from "discord.js";
 import { Logger } from "@logger";
 
 const CTX = "main:combo-champion-role";
@@ -10,15 +9,8 @@ const CTX = "main:combo-champion-role";
  * (no extra fetch-all-members call) and only issues add/remove calls for the delta, to stay within
  * Discord rate limits even on servers with many concurrently active combos.
  */
-export async function syncChampionRole(guild: Guild, scoreByUser: Map<string, number>): Promise<void> {
+export async function syncChampionRole(guild: Guild, role: Role, scoreByUser: Map<string, number>): Promise<void> {
     try {
-        const settings = await ComboSettingsRepository.get(guild.id);
-        const roleId = settings?.championRoleId;
-        if (!roleId) return;
-
-        const role = guild.roles.cache.get(roleId);
-        if (!role) return;
-
         let topScore = 0;
         for (const score of scoreByUser.values()) {
             if (score > topScore) topScore = score;

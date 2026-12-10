@@ -1,5 +1,5 @@
 import { UnrecoverableError } from "bullmq";
-import { jobIds, type DiscordOutboxJob, type InviteJob } from "@queue";
+import { jobIds, type DiscordOutboxJob, type InviteJob, SNOWFLAKE } from "@queue";
 import { processInviteJoin, processInviteLeave, type InviteJoinOutcome } from "@core/invites";
 
 /**
@@ -16,7 +16,6 @@ export interface InvitesProcessorDeps {
     announce: (job: DiscordOutboxJob, jobId: string) => Promise<void>;
 }
 
-const SNOWFLAKE = /^\d{17,20}$/;
 
 /** Bad data will never succeed — fail it permanently instead of retrying. */
 function validate(job: InviteJob): void {

@@ -3,7 +3,7 @@ import type { EventConfig } from "@typings/event";
 import { INVITES_CONFIG } from "@constants";
 import { handleError, BotError } from "@core/handlers";
 import { Logger } from "@logger";
-import { detectUsedInvite } from "@core/rewards";
+import { detectUsedInvite } from "@core/invites";
 import { createGuildQueue } from "@bot/utils/guild-queue";
 import { fetchInviteUses, getInviteUses, setInviteUses, forgetInviteUses } from "./utils/invite-use-cache";
 import { answerTicketQuery } from "./functions/answer-ticket-query";
@@ -14,22 +14,21 @@ import { parseTicketQuery } from "./utils/invite-format";
 import { createdByTicketBot, forgetTicketChannel, hasTicketName, rememberTicketChannel } from "./utils/ticket-channels";
 
 /**
- * The one place invites are tracked. Each join is attributed once, then feeds three things:
+ * The one place invites are tracked. Each join is attributed once, then feeds two things:
  *
- * - the Invite reward credit (`recordInviteeJoin` — slots, expiry and "once per member, ever"),
  * - the join history behind `/invites` and `/invited` (`InviteJoin`),
  * - the announcement in the configured channel.
  *
  * A rejoin within `fakeWindowDays` of the member's last real join is recorded as fake, so it shows
- * on `/invited` but is never credited to anyone. Leaves are announced in the same channel.
+ * on `/invited` but doesn't count. Leaves are announced in the same channel.
  *
  * Also answers bare `info @user` / `invites @user` in the ticket bot's `ticket-…` channels.
  *
- * The first two always run, even while the feature is disabled, so the counts and the reward bonus
- * are right the moment it is turned on; only the announcement honours the feature toggle.
+ * The history always runs, even while the feature is disabled, so the counts are right the moment
+ * it is turned on; only the announcement honours the feature toggle.
  *
  * Since the internal-API refactor the Gateway only *detects*: which invite was used (it holds the
- * invite cache). The rest — fake check, reward credit, history, announcement — runs in the worker
+ * invite cache). The rest — fake check, history, announcement — runs in the worker
  * from the `invites` queue (`submit-invite-event.ts`), or inline when Redis isn't configured.
  *
  * Attribution: on each join the guild's invites are refetched and diffed against the last snapshot

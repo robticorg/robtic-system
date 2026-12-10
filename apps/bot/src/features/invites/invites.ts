@@ -24,7 +24,6 @@ export const invitesFeature = defineFeature({
             options: [USER_OPTION],
         },
         {
-            // Not "info": the info-panels feature owns /info, and two commands with one name means one is dropped.
             name: "invited",
             description: "Everyone a member has invited",
             scope: "guild",

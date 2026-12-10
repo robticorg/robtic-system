@@ -7,7 +7,6 @@ export function rollVoiceXp(multiplier: number): number {
     return Math.max(1, Math.round(randomXP() * multiplier));
 }
 import { awardVoicePoint } from "@core/points";
-import { publishMetric } from "@core/metrics";
 import { Logger } from "@logger";
 
 const CTX = "voice";
@@ -41,13 +40,9 @@ export async function grantVoiceXp(
     await applyXpGain("voice", discordId, guild.id, username, guild, xp, record, updated, CTX);
 
     await PeriodicStatRepository.incrementAllPeriods(guild.id, "voiceXp", discordId, xp);
-    publishMetric({ guildId: guild.id, discordId, username, metric: "voiceXp", value: xp });
 
     try {
-        const earned = await awardVoicePoint(guild.id, discordId, username, activeMinutes);
-        if (earned > 0) {
-            publishMetric({ guildId: guild.id, discordId, username, metric: "pointsEarned", value: earned });
-        }
+        await awardVoicePoint(guild.id, discordId, username, activeMinutes);
     } catch (err) {
         Logger.warn(`Could not award voice points to ${discordId} in ${guild.id}: ${err}`, CTX);
     }
