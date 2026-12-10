@@ -1,3 +1,4 @@
+import { L } from "@utils/lang-context";
 import { Events, type Message, type GuildMember } from "discord.js";
 import { attribution, textTargets } from "@bot/features/audit-log/attribution";
 import type { BotClient } from "@core/bot-client";
@@ -5,7 +6,6 @@ import { DEFAULT_PREFIX, STREAK_CONFIG } from "@constants";
 import { checkCommandChannel, whereToUse } from "../utils/command-channel";
 import { ServerConfigRepository, PunishConfigRepository } from "@database/repositories";
 import { parsePrefixCommand, runPrefixShortcut } from "../utils/prefix";
-import { getUserLang, t } from "../utils/lang";
 import { aiQuestionOf } from "@bot/features/ai/question";
 
 const PUNISH_SHORTCUT_COMMANDS = new Set(["jail", "mute", "warn", "warnings"]);
@@ -25,9 +25,8 @@ async function enforceCommandChannel(message: Message, commandName: string): Pro
     await message.delete().catch(() => null);
 
     if (message.channel.isSendable()) {
-        const lang = await getUserLang(message.member as GuildMember | null);
         const notice = await message.channel
-            .send({ content: t("commandsChannel.wrong_channel_notice", lang, { user: `<@${message.author.id}>`, channel: whereToUse(verdict) }) })
+            .send({ content: L(`${`<@${message.author.id}>`} commands can only be used in ${whereToUse(verdict)}.`, `${`<@${message.author.id}>`} ما تقدر تستخدم الأوامر إلا في ${whereToUse(verdict)}.`) })
             .catch(() => null);
         if (notice) {
             setTimeout(() => {

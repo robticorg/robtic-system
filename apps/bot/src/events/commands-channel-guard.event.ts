@@ -1,8 +1,7 @@
-import { Events, type Message, type GuildMember } from "discord.js";
+import { Events, type Message } from "discord.js";
 import { ServerConfigRepository } from "@database/repositories";
-import { looksLikeCommand } from "@utils";
+import { looksLikeCommand, L } from "@utils";
 import { STREAK_CONFIG } from "@constants";
-import { getUserLang, t } from "@bot/utils/lang";
 import { handleError, BotError } from "@core/handlers";
 
 export default {
@@ -20,8 +19,7 @@ export default {
             await message.delete().catch(() => null);
             if (!message.channel.isSendable()) return;
 
-            const lang = await getUserLang(message.member as GuildMember | null);
-            const notice = await message.channel.send({ content: t("commandsChannel.deleted_notice", lang, { user: `<@${message.author.id}>` }) }).catch(() => null);
+            const notice = await message.channel.send({ content: L(`${`<@${message.author.id}>`} please use commands only in this channel.`, `${`<@${message.author.id}>`} استخدم الأوامر بس في هالتشانل.`) }).catch(() => null);
             if (!notice) return;
 
             setTimeout(() => {

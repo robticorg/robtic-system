@@ -1,7 +1,5 @@
-import type { GuildMember } from "discord.js";
 import { attribution, commandTargets } from "@bot/features/audit-log/attribution";
 import { COMMAND_OFF_MESSAGE, checkCommandChannel, whereToUse } from "../utils/command-channel";
-import { getUserLang, t } from "../utils/lang";
 import {
     Events,
     type Interaction,
@@ -11,7 +9,7 @@ import { Logger } from "@logger";
 import { classifyError } from "@core/handlers";
 import { touchActivity } from "@core/activity";
 import { MessageFlags } from "discord.js";
-import { errorText } from "@utils";
+import { errorText, L } from "@utils";
 import { checkPermissions, checkFeatureEnabled, commandError, cooldowns, releaseCooldown, HandlingComponent } from "../utils/interaction";
 
 export default {
@@ -55,11 +53,10 @@ export default {
             if (interaction.guildId && interaction.channelId) {
                 const verdict = await checkCommandChannel(interaction.guildId, interaction.commandName, interaction.channelId);
                 if (!verdict.ok) {
-                    const lang = await getUserLang(interaction.member as GuildMember | null);
                     await interaction.reply({
                         content: verdict.reason === "disabled"
                             ? errorText(COMMAND_OFF_MESSAGE)
-                            : t("commandsChannel.wrong_channel_notice", lang, { user: `<@${interaction.user.id}>`, channel: whereToUse(verdict) }),
+                            : L(`${`<@${interaction.user.id}>`} commands can only be used in ${whereToUse(verdict)}.`, `${`<@${interaction.user.id}>`} ما تقدر تستخدم الأوامر إلا في ${whereToUse(verdict)}.`),
                         flags: MessageFlags.Ephemeral,
                     });
                     return;

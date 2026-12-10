@@ -1,7 +1,6 @@
 import { escapeMarkdown } from "discord.js";
 import type { StaffRoleInfo, StaffRoleType } from "@core/staff-api";
-import type { Lang } from "@typings/lang";
-import { t } from "@bot/utils/lang";
+import { L } from "@utils/lang-context";
 
 /**
  * The `?roles` panel's rules — classification, filters, sorting, paging and the line format —
@@ -15,8 +14,18 @@ export type RoleKind = StaffRoleType | "bot" | "booster" | "member";
 
 export const ROLE_KINDS: readonly RoleKind[] = ["owner", "high", "staff", "ship", "bot", "booster", "member"];
 
+const KIND_LABEL: Record<RoleKind, readonly [string, string]> = {
+    owner: ["👑 Owner", "👑 مالك"],
+    high: ["⭐ High staff", "⭐ إدارة عليا"],
+    staff: ["🛡️ Staff", "🛡️ إدارة"],
+    ship: ["🚢 Ship", "🚢 شيب"],
+    bot: ["🤖 Bot", "🤖 بوت"],
+    booster: ["💎 Booster", "💎 بوستر"],
+    member: ["👤 Member", "👤 عضو"],
+};
+
 /** "⭐ High staff", in the server's language. */
-export const kindLabel = (kind: RoleKind, lang: Lang = "en") => t(`roles.kind_${kind}`, lang);
+export const kindLabel = (kind: RoleKind) => L(...KIND_LABEL[kind]);
 
 export interface RoleRow {
     id: string;
@@ -90,9 +99,9 @@ export function clampPage(page: number, total: number): number {
  *     ID: `1566132299756474448`
  *     @Moderator • 12 members • 🛡️ Staff #5
  */
-export function roleBlock(row: RoleRow, lang: Lang = "en"): string {
-    const members = t(row.members === 1 ? "roles.members_one" : "roles.members_other", lang, { count: `${row.members}` });
-    const kind = row.kind === "member" ? [] : [`${kindLabel(row.kind, lang)}${row.order !== null ? ` #${row.order}` : ""}`];
+export function roleBlock(row: RoleRow): string {
+    const members = L(`${row.members} ${row.members === 1 ? "member" : "members"}`, `${row.members} عضو`);
+    const kind = row.kind === "member" ? [] : [`${kindLabel(row.kind)}${row.order !== null ? ` #${row.order}` : ""}`];
     return [
         `**${escapeMarkdown(row.name) || "​"}**`,
         `ID: \`${row.id}\``,
@@ -110,7 +119,7 @@ export function pageRows(rows: readonly RoleRow[], page: number): RoleRow[] {
 export function describeFilter(filter: RoleFilter): string {
     const parts: string[] = [];
     if (filter.query) parts.push(`search: "${filter.query}"`);
-    if (filter.kinds?.length) parts.push(`type: ${filter.kinds.map(k => (k === "anyStaff" ? "any staff" : kindLabel(k).replace(/^\S+ /, ""))).join(", ")}`);
+    if (filter.kinds?.length) parts.push(`type: ${filter.kinds.map(k => (k === "anyStaff" ? "any staff" : KIND_LABEL[k][0].replace(/^\S+ /, ""))).join(", ")}`);
     if (filter.orderMin !== undefined || filter.orderMax !== undefined) parts.push(`order ${filter.orderMin ?? "…"}–${filter.orderMax ?? "…"}`);
     if (filter.minMembers !== undefined) parts.push(`≥ ${filter.minMembers} members`);
     if (filter.sort && filter.sort !== "position") parts.push(`sorted by ${filter.sort}`);

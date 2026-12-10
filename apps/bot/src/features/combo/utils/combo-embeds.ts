@@ -9,7 +9,6 @@ import { getFavoritePartner } from "@core/combo";
 import { getHistoryForUser } from "../functions/history";
 import { getLeaderboard } from "../functions/leaderboard";
 import { getServerRecords } from "../functions/records";
-import { t, type Lang } from "@bot/utils/lang";
 
 export interface ComboTarget {
     id: string;
@@ -50,23 +49,23 @@ async function favoritePartnerLine(guildId: string, userId: string): Promise<str
     return L(`<@${favorite.partnerId}> — ${favorite.conversations} conversations`, `<@${favorite.partnerId}> — ${favorite.conversations} محادثة`);
 }
 
-export async function buildStatusEmbed(guild: Guild, target: ComboTarget, lang: Lang = currentLang()): Promise<EmbedBuilder> {
+export async function buildStatusEmbed(guild: Guild, target: ComboTarget): Promise<EmbedBuilder> {
     const highest = await getUserHighestCombo(guild.id, target.id);
     const rank = await getUserComboRank(guild.id, target.id);
     const activeCombos = await ComboRepository.findActiveForUser(guild.id, target.id);
     const favoriteLine = await favoritePartnerLine(guild.id, target.id);
 
-    const embed = baseEmbed(t("combo.status_title", lang, { username: target.username })).setThumbnail(target.avatarUrl);
+    const embed = baseEmbed(L(`🔥 Combo Status — ${target.username}`, `🔥 حالة الكومبو — ${target.username}`)).setThumbnail(target.avatarUrl);
 
     if (highest) {
         embed.addFields(
-            { name: t("combo.current_combo", lang), value: L(`**${highest.pair.currentScore}** with <@${highest.partnerId}>`, `**${highest.pair.currentScore}** مع <@${highest.partnerId}>`), inline: true },
-            { name: t("combo.level", lang), value: translateLevel(highest.pair.level), inline: true },
-            { name: t("combo.heat", lang), value: `🔥 ${Math.round(highest.pair.heat)}% — ${heatStatusLabel(highest.pair.heat)}`, inline: true },
-            { name: t("combo.conversation_streak", lang), value: `${highest.pair.streakCurrent} ${t("combo.days", lang, { best: `${highest.pair.streakBest}` })}`, inline: true },
+            { name: L("Current Highest Combo", "أعلى كومبو حالي"), value: L(`**${highest.pair.currentScore}** with <@${highest.partnerId}>`, `**${highest.pair.currentScore}** مع <@${highest.partnerId}>`), inline: true },
+            { name: L("Level", "المستوى"), value: translateLevel(highest.pair.level), inline: true },
+            { name: L("Heat", "الحرارة"), value: `🔥 ${Math.round(highest.pair.heat)}% — ${heatStatusLabel(highest.pair.heat)}`, inline: true },
+            { name: L("Conversation Streak", "ستريك المحادثة"), value: `${highest.pair.streakCurrent} ${L(`day(s) (best ${highest.pair.streakBest})`, `يوم (الأفضل ${highest.pair.streakBest})`)}`, inline: true },
         );
     } else {
-        embed.addFields({ name: t("combo.current_combo", lang), value: t("combo.no_active_combo", lang) });
+        embed.addFields({ name: L("Current Highest Combo", "أعلى كومبو حالي"), value: L("No active combo right now.", "ماعندك كومبو شغال الحين.") });
     }
 
     embed.addFields(

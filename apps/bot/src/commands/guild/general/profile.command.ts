@@ -18,9 +18,7 @@ import { getPointSummary } from "@core/points";
 import { VoiceRepository, PeriodicStatRepository } from "@database/repositories";
 import { formatVoiceDuration } from "@bot/features/voice/utils/format-duration";
 import { getProfileBadges } from "@core/profile";
-import { getUserLang, t } from "@bot/utils/lang";
 import { BRANCH_EMOJIS as emoji } from "@config";
-
 import { L } from "@utils";
 export default {
     scope: "guild",
@@ -44,8 +42,6 @@ export default {
 
         if(target !== interaction.user && member && await isStaff(member as GuildMember) && !(currentUser && await isStaff(currentUser as GuildMember))) return await interaction.editReply({ content: L("You can't view another staff member's profile.", "ما تقدر تشوف بروفايل إداري ثاني.") });
 
-        const lang = await getUserLang(currentUser as GuildMember | null);
-
         const isPrivate = !isSelf && await UserRepository.getPrivateProfile(target.id);
 
         const punishmentLevel = !isPrivate ? await PunishmentRepository.getPunishmentLevel(guildId, target.id) : 0;
@@ -67,8 +63,8 @@ export default {
         const xpRecord = await ActivityRepository.findOrCreate(target.id, guildId, target.username);
         const messageLevel = levelProgress(xpRecord.messageXP ?? 0);
         const voiceLevel = levelProgress(xpRecord.voiceXP ?? 0);
-        const levelLine = (key: string, p: ReturnType<typeof levelProgress>) =>
-            `${t(key, lang, { level: `${p.level}` })}\n${buildXPBar(p.progress, p.needed)} \`${p.progress}/${p.needed}\` XP`;
+        const levelLine = (label: (level: number) => string, p: ReturnType<typeof levelProgress>) =>
+            `${label(p.level)}\n${buildXPBar(p.progress, p.needed)} \`${p.progress}/${p.needed}\` XP`;
         const rank = await ActivityRepository.getRank(target.id, guildId);
 
         const streak = await getStreakSummary(target.id, guildId, target.username);
@@ -76,12 +72,12 @@ export default {
         const activeCombo = await getUserHighestCombo(guildId, target.id);
         let comboValue: string;
         if (activeCombo) {
-            comboValue = t("profile.combo_active_value", lang, { score: `${activeCombo.pair.currentScore}`, partnerId: activeCombo.partnerId });
+            comboValue = L(`🔥 **${activeCombo.pair.currentScore}** with <@${activeCombo.partnerId}>`, `🔥 **${activeCombo.pair.currentScore}** مع <@${activeCombo.partnerId}>`);
         } else {
             const comboStats = await ComboUserStatsRepository.get(guildId, target.id);
             comboValue = comboStats && comboStats.bestComboScore > 0
-                ? t("profile.combo_best_value", lang, { score: `${comboStats.bestComboScore}` })
-                : t("profile.combo_none_value", lang);
+                ? L(`🏆 Best ever: **${comboStats.bestComboScore}**`, `🏆 أفضل رقم وصلته: **${comboStats.bestComboScore}**`)
+                : L("No combo yet", "ماعندك كومبو لين الحين");
         }
 
         const displayName = await UserRepository.getDisplayName(target.id) ?? target.username;
@@ -107,22 +103,22 @@ export default {
         ].filter(Boolean).join(" ");
 
         const embed = new EmbedBuilder()
-            .setTitle(`${emoji.user} ${t("profile.title", lang, { username: displayName })}${badgeSuffix ? ` ${badgeSuffix}` : ""}`)
+            .setTitle(`${emoji.user} ${L(`Profile — ${displayName}`, `البروفايل — ${displayName}`)}${badgeSuffix ? ` ${badgeSuffix}` : ""}`)
             .setThumbnail(target.displayAvatarURL({ size: 256 }))
             .setColor(embedColor)
             .addFields(
-                { name: t("profile.field_user", lang), value: `<@${target.id}>`, inline: true },
-                { name: t("profile.field_account_created", lang), value: `<t:${Math.floor(target.createdTimestamp / 1000)}:R>`, inline: true },
-                ...(member ? [{ name: t("profile.field_joined_server", lang), value: member.joinedAt ? `<t:${Math.floor(member.joinedAt.getTime() / 1000)}:R>` : L("Unknown", "غير معروف"), inline: true }] : []),
-                ...(staffLevel && staffLevel.level !== "Member" ? [{ name: t("profile.field_staff_level", lang), value: `${staffLevel.level} (${staffLevel.score})`, inline: true }] : []),
+                { name: L("User", "اليوزر"), value: `<@${target.id}>`, inline: true },
+                { name: L("Account Created", "تاريخ إنشاء الحساب"), value: `<t:${Math.floor(target.createdTimestamp / 1000)}:R>`, inline: true },
+                ...(member ? [{ name: L("Joined Server", "تاريخ الانضمام للسيرفر"), value: member.joinedAt ? `<t:${Math.floor(member.joinedAt.getTime() / 1000)}:R>` : L("Unknown", "غير معروف"), inline: true }] : []),
+                ...(staffLevel && staffLevel.level !== "Member" ? [{ name: L("Staff Level", "رتبة الستاف"), value: `${staffLevel.level} (${staffLevel.score})`, inline: true }] : []),
                 {
-                    name: t("profile.field_xp_level", lang),
-                    value: `${levelLine("profile.message_level_value", messageLevel)}\n${levelLine("profile.voice_level_value", voiceLevel)}`,
+                    name: L("XP Levels", "مستويات الخبرة"),
+                    value: `${levelLine(n => L(`💬 Message level **${n}**`, `💬 مستوى الرسائل **${n}**`), messageLevel)}\n${levelLine(n => L(`🎙️ Voice level **${n}**`, `🎙️ مستوى الصوت **${n}**`), voiceLevel)}`,
                     inline: true,
                 },
-                { name: t("profile.field_total_xp", lang), value: `${xpRecord.totalXP} · #${rank}`, inline: true },
-                { name: t("profile.field_streak", lang), value: t("profile.streak_value", lang, { current: `${streak.record.currentStreak}`, best: `${streak.record.bestStreak}` }), inline: true },
-                { name: t("profile.field_combo", lang), value: comboValue, inline: true },
+                { name: L("Total XP", "إجمالي الخبرة"), value: `${xpRecord.totalXP} · #${rank}`, inline: true },
+                { name: L("Streak", "الستريك"), value: L(`🔥 **${streak.record.currentStreak}** current — 🏆 **${streak.record.bestStreak}** best`, `🔥 **${streak.record.currentStreak}** حالي — 🏆 **${streak.record.bestStreak}** الأفضل`), inline: true },
+                { name: L("Combo", "الكومبو"), value: comboValue, inline: true },
                 { name: L("🎯 Points", "🎯 النقاط"), value: `${pointSummary.points}${pointSummary.rank > 0 ? ` (#${pointSummary.rank})` : ""}`, inline: true },
                 {
                     name: "🎙️ Voice",
@@ -131,7 +127,7 @@ export default {
                         : L("No voice activity yet", "ما في نشاط صوتي لين الحين"),
                     inline: true,
                 },
-                ...(!isPrivate ? [{ name: t("profile.field_roles", lang), value: roles }] : []),
+                ...(!isPrivate ? [{ name: L("Roles", "الرولات"), value: roles }] : []),
             );
 
         if (customization.bio) {
@@ -143,11 +139,11 @@ export default {
 
         if (!isPrivate) {
             embed.addFields(
-                { name: "​", value: `**${emoji.scan} ${t("profile.punishment_section", lang)}**` },
-                { name: t("profile.field_punishment_level", lang), value: `${levelBar}\n\`${punishmentLevel}/100\` — **${levelInfo.name}**` },
-                { name: t("profile.field_active_punishments", lang), value: `${activePunishments.length}`, inline: true },
-                { name: t("profile.field_total_records", lang), value: `${allPunishments.length}`, inline: true },
-                { name: t("profile.field_notes", lang), value: `${notes.length}`, inline: true },
+                { name: "​", value: `**${emoji.scan} ${L("Punishment Status", "حالة العقوبات")}**` },
+                { name: L("Punishment Level", "مستوى العقوبة"), value: `${levelBar}\n\`${punishmentLevel}/100\` — **${levelInfo.name}**` },
+                { name: L("Active Punishments", "العقوبات النشطة"), value: `${activePunishments.length}`, inline: true },
+                { name: L("Total Records", "إجمالي السجلات"), value: `${allPunishments.length}`, inline: true },
+                { name: L("Notes", "الملاحظات"), value: `${notes.length}`, inline: true },
             );
         }
 
@@ -158,17 +154,17 @@ export default {
         }
 
         const menuOptions = [
-            { label: t("profile.menu_activity", lang), description: t("profile.menu_activity_desc", lang), value: "activity", emoji: emoji.status },
-            { label: t("profile.menu_streak", lang), description: t("profile.menu_streak_desc", lang), value: "streak", emoji: "🔥" },
-            { label: t("profile.menu_combo", lang), description: t("profile.menu_combo_desc", lang), value: "combo", emoji: "<:message:1578748878294089808>" },
-            { label: t("profile.menu_notes", lang), description: t("profile.menu_notes_desc", lang), value: "notes", emoji: emoji.info },
-            { label: t("profile.menu_history", lang), description: t("profile.menu_history_desc", lang), value: "history", emoji: emoji.note },
-            ...(isSelf ? [{ label: t("profile.menu_settings", lang), description: t("profile.menu_settings_desc", lang), value: "settings", emoji: "<:setting:1578749030282821693>" }] : []),
+            { label: L("Activity", "النشاط"), description: L("View XP activity and recent logs", "شوف نشاط الخبرة وآخر السجلات"), value: "activity", emoji: emoji.status },
+            { label: L("Streak", "الستريك"), description: L("View daily streak details", "شوف تفاصيل الستريك اليومي"), value: "streak", emoji: "🔥" },
+            { label: L("Combo", "الكومبو"), description: L("View conversation combo details", "شوف تفاصيل كومبو المحادثة"), value: "combo", emoji: "<:message:1578748878294089808>" },
+            { label: L("Notes", "الملاحظات"), description: L("View all notes for this user", "شوف كل الملاحظات على هذا اليوزر"), value: "notes", emoji: emoji.info },
+            { label: L("Punishment History", "سجل العقوبات"), description: L("View full punishment history", "شوف كامل سجل العقوبات"), value: "history", emoji: emoji.note },
+            ...(isSelf ? [{ label: L("Settings", "الإعدادات"), description: L("Change your language and display name", "غيّر اسمك المعروض وخصوصية بروفايلك"), value: "settings", emoji: "<:setting:1578749030282821693>" }] : []),
         ];
 
         const selectMenu = new StringSelectMenuBuilder()
             .setCustomId(`profile_menu_${target.id}`)
-            .setPlaceholder(t("profile.menu_placeholder", lang))
+            .setPlaceholder(L("View more details...", "شوف تفاصيل أكثر..."))
             .addOptions(menuOptions)
             .setDisabled(!isSelf);
 

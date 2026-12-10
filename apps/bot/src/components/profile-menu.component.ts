@@ -14,7 +14,7 @@ import { getProfileTab } from "@core/profile";
 import { isFeatureEnabled } from "@core/features";
 import { buildProfileSettingsRow, buildSettingsEmbed } from "./profile-settings-buttons.component";
 import { L, formatDuration } from "@utils";
-import { getUserLang, t } from "@bot/utils/lang";
+import { getUserLang } from "@bot/utils/lang";
 import type { GuildMember } from "discord.js";
 import { BRANCH_EMOJIS as emoji } from "@config";
 
@@ -31,12 +31,10 @@ export const profileMenuHandler: ComponentHandler<StringSelectMenuInteraction> =
                 await interaction.deferUpdate();
                 return;
             }
-            const member = interaction.member as GuildMember | null;
-            const lang = await getUserLang(member);
             const privateProfile = await UserRepository.getPrivateProfile(targetId);
-            const embed = await buildSettingsEmbed(interaction.user, lang);
+            const embed = await buildSettingsEmbed(interaction.user);
 
-            await interaction.update({ embeds: [embed], components: [buildProfileSettingsRow(targetId, lang, privateProfile)] });
+            await interaction.update({ embeds: [embed], components: [buildProfileSettingsRow(targetId, privateProfile)] });
             return;
         }
 
@@ -87,18 +85,18 @@ export const profileMenuHandler: ComponentHandler<StringSelectMenuInteraction> =
             const summary = await getStreakSummary(targetId, guildId, user?.username ?? "unknown");
             const { record, rank, bestRank, expiresInMs, nextClaimMs } = summary;
 
-            const unranked = t("profile.streak_unranked", lang);
-            const notAvailable = t("profile.streak_not_available", lang);
+            const unranked = L("Unranked", "بدون ترتيب");
+            const notAvailable = L("N/A", "غير متاح");
 
             const embed = new EmbedBuilder()
-                .setTitle(`🔥 ${t("profile.field_streak", lang)} ${putUser}`)
+                .setTitle(`🔥 ${L("Streak", "الستريك")} ${putUser}`)
                 .addFields(
-                    { name: t("profile.streak_current_label", lang), value: `🔥 ${record.currentStreak}`, inline: true },
-                    { name: t("profile.streak_best_label", lang), value: `🏆 ${record.bestStreak}`, inline: true },
-                    { name: t("profile.streak_rank_label", lang), value: rank > 0 ? `#${rank}` : unranked, inline: true },
-                    { name: t("profile.streak_best_rank_label", lang), value: bestRank > 0 ? `#${bestRank}` : unranked, inline: true },
-                    { name: t("profile.streak_next_claim_label", lang), value: nextClaimMs > 0 ? `⏳ ${formatDuration(nextClaimMs)}` : t("profile.streak_available_now", lang), inline: true },
-                    { name: t("profile.streak_expires_label", lang), value: expiresInMs !== null ? `💔 ${formatDuration(expiresInMs)}` : notAvailable, inline: true },
+                    { name: L("Current Streak", "الستريك الحالي"), value: `🔥 ${record.currentStreak}`, inline: true },
+                    { name: L("Best Streak", "أفضل ستريك"), value: `🏆 ${record.bestStreak}`, inline: true },
+                    { name: L("Rank", "الترتيب"), value: rank > 0 ? `#${rank}` : unranked, inline: true },
+                    { name: L("Best Rank", "أفضل ترتيب"), value: bestRank > 0 ? `#${bestRank}` : unranked, inline: true },
+                    { name: L("Next Claim", "الكلايم الجاي"), value: nextClaimMs > 0 ? `⏳ ${formatDuration(nextClaimMs)}` : L("✅ Available now!", "✅ متاح الحين!"), inline: true },
+                    { name: L("Expires In", "ينتهي خلال"), value: expiresInMs !== null ? `💔 ${formatDuration(expiresInMs)}` : notAvailable, inline: true },
                 )
                 .setColor(COLORS.activity)
                 .setTimestamp();

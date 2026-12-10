@@ -1,3 +1,4 @@
+import { L } from "@utils/lang-context";
 import {
     ActionRowBuilder,
     ButtonBuilder,
@@ -18,8 +19,6 @@ import { TOP_DEFAULT_ACCENT } from "@constants";
 import { buttonEmoji, emoji } from "@config";
 import { getStaffRoles } from "@core/staff-api";
 import { ServerConfigRepository } from "@database/repositories";
-import type { Lang } from "@typings/lang";
-import { t } from "@bot/utils/lang";
 import {
     ROLE_KINDS,
     applyRoleFilter,
@@ -50,7 +49,6 @@ export interface RolesSession {
     id: string;
     invokerId: string;
     guildName: string;
-    lang: Lang;
     /** The bar down the side: the server's `/top` accent. */
     accent: number;
     rows: RoleRow[];
@@ -90,7 +88,7 @@ export function getRolesSession(id: string): RolesSession | null {
  * Loads every role once per panel: member counts from Discord (all members fetched once), staff
  * type and order from the staff API. If the API is down, roles still list — without staff info.
  */
-export async function openRolesSession(guild: Guild, invokerId: string, lang: Lang = "en"): Promise<RolesSession> {
+export async function openRolesSession(guild: Guild, invokerId: string): Promise<RolesSession> {
     const [roles, , config] = await Promise.all([
         guild.roles.fetch(),
         guild.members.fetch().catch(() => null),
@@ -117,7 +115,6 @@ export async function openRolesSession(guild: Guild, invokerId: string, lang: La
         id: randomBytes(4).toString("hex"),
         invokerId,
         guildName: guild.name,
-        lang,
         accent: parseInt((typeof accent === "string" && COLOR.test(accent) ? accent : TOP_DEFAULT_ACCENT).slice(1), 16),
         rows,
         staffApiDown: staff === null,
@@ -131,30 +128,24 @@ export async function openRolesSession(guild: Guild, invokerId: string, lang: La
 
 /** The panel message for the session's current filter and page. */
 export function renderRolesPanel(session: RolesSession) {
-    const { lang } = session;
     const rows = applyRoleFilter(session.rows, session.filter);
     session.page = clampPage(session.page, rows.length);
     const pages = pageCount(rows.length);
     const filtered = describeFilter(session.filter);
 
     const container = new ContainerBuilder().setAccentColor(session.accent);
-    container.addTextDisplayComponents(d => d.setContent(`**${t("roles.header", lang, {
-        guild: escapeMarkdown(session.guildName),
-        total: `${rows.length}`,
-        page: `${session.page + 1}`,
-        pages: `${pages}`,
-    })}**`));
+    container.addTextDisplayComponents(d => d.setContent(`**${L(`| Server Roles - ${escapeMarkdown(session.guildName)} | Total Roles: ${rows.length} | Page ${session.page + 1}/${pages}`, `| رولات السيرفر - ${escapeMarkdown(session.guildName)} | عدد الرولات: ${rows.length} | صفحة ${session.page + 1}/${pages}`)}**`));
     const notes = [
         ...(filtered ? [`-# ${filtered}`] : []),
-        ...(session.staffApiDown ? [`-# <:warning:1578749104303902810> ${t("roles.staff_down", lang)}`] : []),
+        ...(session.staffApiDown ? [`-# <:warning:1578749104303902810> ${L("Staff info is unavailable right now, so types and levels may be missing.", "معلومات الإدارة غير متاحة الآن، قد تنقص الأنواع والمستويات.")}`] : []),
     ];
     if (notes.length) container.addTextDisplayComponents(d => d.setContent(notes.join("\n")));
 
     const onPage = pageRows(rows, session.page);
-    if (!onPage.length) container.addTextDisplayComponents(d => d.setContent(t("roles.none_match", lang)));
+    if (!onPage.length) container.addTextDisplayComponents(d => d.setContent(L("No roles match.", "ما في رولات تطابق البحث.")));
     for (const row of onPage) {
         container.addSeparatorComponents(s => s.setDivider(true).setSpacing(SeparatorSpacingSize.Small));
-        container.addTextDisplayComponents(d => d.setContent(roleBlock(row, lang)));
+        container.addTextDisplayComponents(d => d.setContent(roleBlock(row)));
     }
 
     const id = (action: string) => `roles:${session.id}:${action}`;
@@ -170,9 +161,9 @@ export function renderRolesPanel(session: RolesSession) {
     container.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(
         withEmoji(new ButtonBuilder().setCustomId(id("prev")).setStyle(ButtonStyle.Secondary).setDisabled(session.page === 0), emoji("top_prev"), "<"),
         withEmoji(new ButtonBuilder().setCustomId(id("next")).setStyle(ButtonStyle.Secondary).setDisabled(session.page >= pages - 1), emoji("top_next"), ">"),
-        labelled(new ButtonBuilder().setCustomId(id("search")).setStyle(ButtonStyle.Secondary), emoji("roles_search"), t("roles.search", lang)),
-        labelled(new ButtonBuilder().setCustomId(id("filter")).setStyle(ButtonStyle.Secondary), emoji("roles_filter"), t("roles.filter", lang)),
-        new ButtonBuilder().setCustomId(id("reset")).setLabel(t("roles.reset", lang)).setStyle(ButtonStyle.Danger).setDisabled(!filtered),
+        labelled(new ButtonBuilder().setCustomId(id("search")).setStyle(ButtonStyle.Secondary), emoji("roles_search"), L("Search", "بحث")),
+        labelled(new ButtonBuilder().setCustomId(id("filter")).setStyle(ButtonStyle.Secondary), emoji("roles_filter"), L("Filter", "فلترة")),
+        new ButtonBuilder().setCustomId(id("reset")).setLabel(L("Reset", "إعادة")).setStyle(ButtonStyle.Danger).setDisabled(!filtered),
     ));
 
     // Text in a V2 message pings what it mentions; the list mentions every role, so nothing may notify.
@@ -180,14 +171,13 @@ export function renderRolesPanel(session: RolesSession) {
 }
 
 export function buildRolesSearchModal(session: RolesSession): ModalBuilder {
-    const { lang } = session;
     return new ModalBuilder()
         .setCustomId(`roles-search:${session.id}`)
-        .setTitle(t("roles.search_title", lang))
+        .setTitle(L("Search roles", "البحث في الرولات"))
         .addLabelComponents(
             new LabelBuilder()
-                .setLabel(t("roles.search_label", lang))
-                .setDescription(t("roles.search_hint", lang))
+                .setLabel(L("Role name or ID", "اسم الرول أو الآيدي"))
+                .setDescription(L("Leave empty to clear the search", "اتركه فاضي لإلغاء البحث"))
                 .setTextInputComponent(new TextInputBuilder()
                     .setCustomId(ROLES_FIELDS.query)
                     .setStyle(TextInputStyle.Short)
@@ -199,10 +189,10 @@ export function buildRolesSearchModal(session: RolesSession): ModalBuilder {
 
 /** The filter form. Every field is optional; it opens filled with the current filter. */
 export function buildRolesFilterModal(session: RolesSession): ModalBuilder {
-    const { filter, lang } = session;
+    const { filter } = session;
     const kindOptions: Array<{ label: string; value: RoleKind | "anyStaff" }> = [
-        { label: t("roles.any_staff", lang), value: "anyStaff" },
-        ...ROLE_KINDS.map(value => ({ label: kindLabel(value, lang), value })),
+        { label: L("Any staff", "كل الإدارة"), value: "anyStaff" },
+        ...ROLE_KINDS.map(value => ({ label: kindLabel(value), value })),
     ];
     const text = (id: string, label: string, value: number | undefined, placeholder: string) => new LabelBuilder()
         .setLabel(label)
@@ -216,31 +206,31 @@ export function buildRolesFilterModal(session: RolesSession): ModalBuilder {
 
     return new ModalBuilder()
         .setCustomId(`roles-filter:${session.id}`)
-        .setTitle(t("roles.filter_title", lang))
+        .setTitle(L("Filter roles", "فلترة الرولات"))
         .addLabelComponents(
             new LabelBuilder()
-                .setLabel(t("roles.type", lang))
-                .setDescription(t("roles.type_hint", lang))
+                .setLabel(L("Type", "النوع"))
+                .setDescription(L("Pick any number. None means every type", "اختر أي عدد. بدون اختيار يعني كل الأنواع"))
                 .setStringSelectMenuComponent(new StringSelectMenuBuilder()
                     .setCustomId(ROLES_FIELDS.kinds)
                     .setRequired(false)
                     .setMinValues(0)
                     .setMaxValues(kindOptions.length)
                     .addOptions(kindOptions.map(o => ({ ...o, default: filter.kinds?.includes(o.value) ?? false })))),
-            text(ROLES_FIELDS.orderMin, t("roles.level_from", lang), filter.orderMin, "1"),
-            text(ROLES_FIELDS.orderMax, t("roles.level_to", lang), filter.orderMax, "10"),
-            text(ROLES_FIELDS.minMembers, t("roles.min_members", lang), filter.minMembers, "5"),
+            text(ROLES_FIELDS.orderMin, L("Staff level from", "مستوى الإدارة من"), filter.orderMin, "1"),
+            text(ROLES_FIELDS.orderMax, L("Staff level to", "مستوى الإدارة إلى"), filter.orderMax, "10"),
+            text(ROLES_FIELDS.minMembers, L("At least this many members", "أقل عدد أعضاء"), filter.minMembers, "5"),
             new LabelBuilder()
-                .setLabel(t("roles.sort", lang))
+                .setLabel(L("Sort by", "الترتيب حسب"))
                 .setStringSelectMenuComponent(new StringSelectMenuBuilder()
                     .setCustomId(ROLES_FIELDS.sort)
                     .setRequired(false)
                     .setMinValues(0)
                     .setMaxValues(1)
                     .addOptions(
-                        { label: t("roles.sort_position", lang), value: "position", default: (filter.sort ?? "position") === "position" },
-                        { label: t("roles.sort_order", lang), value: "order", default: filter.sort === "order" },
-                        { label: t("roles.sort_members", lang), value: "members", default: filter.sort === "members" },
+                        { label: L("Server position (default)", "ترتيب السيرفر (الافتراضي)"), value: "position", default: (filter.sort ?? "position") === "position" },
+                        { label: L("Staff level", "مستوى الإدارة"), value: "order", default: filter.sort === "order" },
+                        { label: L("Members", "عدد الأعضاء"), value: "members", default: filter.sort === "members" },
                     )),
         );
 }

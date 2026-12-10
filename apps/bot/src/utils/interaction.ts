@@ -1,14 +1,13 @@
 import { ERROR_REPLY_LIFETIME_MS, DEFAULT_COMMAND_COOLDOWN_SECONDS, INTERACTION_MESSAGES, SUPER_ADMIN_ID } from "@constants";
 import { type ChatInputCommandInteraction, MessageFlags, type Interaction, type GuildMember, type InteractionReplyOptions } from "discord.js";
 import type { CommandConfig, ComponentInteraction } from "@typings/command";
-import { startCooldown, errorText, clearCooldown } from "@utils";
+import { startCooldown, errorText, clearCooldown, L } from "@utils";
 import { isFeatureEnabled } from "@core/features";
 import { getFeatureManifest } from "@core/features/feature-registry";
 import { SuperUserRepository } from "@database/repositories";
 import { commandGate, getMemberLevel, hasCommandAccessGrant, hasGuildBotAdmin, isGuildOperator } from "@bot/utils/access";
 import type { BotClient } from "@core/bot-client";
 import { BotError, handleError, classifyError } from "@core/handlers";
-import { getUserLang, t } from "@bot/utils/lang";
 
 /** Auto-deletes a bot error reply after a few seconds so it doesn't linger in chat. */
 export function scheduleDeletion(deleteFn: () => Promise<unknown>): void {
@@ -233,7 +232,6 @@ export const releaseCooldown = (intract: Interaction): void => {
 export async function verifyInvoker(interaction: ComponentInteraction, invokerId: string): Promise<boolean> {
     if (interaction.user.id === invokerId) return true;
 
-    const lang = await getUserLang(interaction.member as GuildMember | null);
-    await interaction.reply({ content: t("common.not_your_panel", lang), flags: MessageFlags.Ephemeral }).catch(() => null);
+    await interaction.reply({ content: L("This panel belongs to someone else. Run the command yourself to get your own.", "هالبانل يخص شخص ثاني. استخدم الأمر بنفسك عشان يطلع لك بانل خاص فيك."), flags: MessageFlags.Ephemeral }).catch(() => null);
     return false;
 }
