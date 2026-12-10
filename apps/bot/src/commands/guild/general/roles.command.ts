@@ -1,6 +1,6 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction, type GuildMember } from "discord.js";
+import { L } from "@utils/lang-context";
+import { SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
 import { MODERATION_ACTION_MESSAGES as MSG } from "@constants";
-import { getUserLang, t } from "@bot/utils/lang";
 import { openRolesSession, renderRolesPanel } from "@bot/utils/roles-view/roles-panel";
 
 /**
@@ -25,10 +25,9 @@ export default {
 
         await interaction.deferReply();
 
-        const lang = await getUserLang(interaction.member as GuildMember | null);
-        const session = await openRolesSession(guild, interaction.user.id, lang);
+        const session = await openRolesSession(guild, interaction.user.id);
         if (!session.rows.length) {
-            await interaction.editReply({ content: t("roles.empty", lang) });
+            await interaction.editReply({ content: L("This server has no roles to show.", "ما في رولات تنعرض بهذا السيرفر.") });
             return;
         }
 

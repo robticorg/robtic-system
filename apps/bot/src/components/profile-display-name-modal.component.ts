@@ -6,9 +6,7 @@ import {
 import type { ComponentHandler } from "@typings/command";
 import { COLORS } from "@constants";
 import { UserRepository } from "@database/repositories";
-import { getUserLang, t } from "@bot/utils/lang";
 import type { GuildMember } from "discord.js";
-
 import { L } from "@utils";
 const profileDisplayNameModalHandler: ComponentHandler<ModalSubmitInteraction> = {
     customId: /^profile_settings_name_modal_\d+$/,
@@ -23,7 +21,6 @@ const profileDisplayNameModalHandler: ComponentHandler<ModalSubmitInteraction> =
         }
 
         const name = interaction.fields.getTextInputValue("display_name").trim();
-        const lang = await getUserLang(interaction.member as GuildMember | null);
 
         await UserRepository.setDisplayName(userId, interaction.user.username, name);
 
@@ -31,7 +28,7 @@ const profileDisplayNameModalHandler: ComponentHandler<ModalSubmitInteraction> =
         await member?.setNickname(name.slice(0, 32)).catch(() => null);
 
         await interaction.editReply({
-            embeds: [new EmbedBuilder().setDescription(t("settings.name_updated", lang, { name })).setColor(COLORS.success)],
+            embeds: [new EmbedBuilder().setDescription(L(`✅ Display name updated to **${name}**.`, `✅ تم تحديث اسمك المعروض إلى **${name}**.`)).setColor(COLORS.success)],
         });
     },
 };

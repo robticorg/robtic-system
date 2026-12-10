@@ -13,8 +13,7 @@ import {
 import type { ComponentHandler } from "@typings/command";
 import { COLORS } from "@constants";
 import { UserRepository } from "@database/repositories";
-import { L, currentLang } from "@utils";
-import { t, type Lang } from "@bot/utils/lang";
+import { L } from "@utils";
 
 const NOT_YOURS = () => L("This isn't your settings panel.", "هذي لوحة إعدادات شخص ثاني.");
 
@@ -22,27 +21,27 @@ const NOT_YOURS = () => L("This isn't your settings panel.", "هذي لوحة إ
  * The profile settings buttons: display name and privacy. The bot's language is the server's (dashboard → General),
  * so there is no language button here any more.
  */
-export function buildProfileSettingsRow(userId: string, lang: Lang, privateProfile: boolean): ActionRowBuilder<ButtonBuilder> {
+export function buildProfileSettingsRow(userId: string, privateProfile: boolean): ActionRowBuilder<ButtonBuilder> {
     return new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
             .setCustomId(`profile_settings_edit_name_${userId}`)
-            .setLabel(t("settings.button_edit_name", lang))
+            .setLabel(L("Edit Display Name", "غيّر الاسم المعروض"))
             .setStyle(ButtonStyle.Secondary),
         new ButtonBuilder()
             .setCustomId(`profile_settings_privacy_${userId}`)
-            .setLabel(privateProfile ? t("settings.button_privacy_on", lang) : t("settings.button_privacy_off", lang))
+            .setLabel(privateProfile ? L("🔒 Private Profile: On", "🔒 الخصوصية: شغالة") : L("🔓 Private Profile: Off", "🔓 الخصوصية: متوقفة"))
             .setStyle(privateProfile ? ButtonStyle.Success : ButtonStyle.Secondary),
     );
 }
 
-export async function buildSettingsEmbed(user: User, lang: Lang): Promise<EmbedBuilder> {
+export async function buildSettingsEmbed(user: User): Promise<EmbedBuilder> {
     const displayName = await UserRepository.getDisplayName(user.id);
     const privateProfile = await UserRepository.getPrivateProfile(user.id);
     return new EmbedBuilder()
-        .setTitle(`<:setting:1578749030282821693> ${t("settings.title", lang, { user: user.username })}`)
+        .setTitle(`<:setting:1578749030282821693> ${L(`Settings ${user.username}`, `إعدادات ${user.username}`)}`)
         .addFields(
-            { name: t("settings.display_name_field", lang), value: displayName ?? t("settings.display_name_unset", lang), inline: true },
-            { name: t("settings.private_profile_field", lang), value: privateProfile ? t("settings.private_profile_on", lang) : t("settings.private_profile_off", lang), inline: true },
+            { name: L("Display Name", "الاسم المعروض"), value: displayName ?? L("Not set (using your Discord username)", "غير محدد (نستخدم يوزرك بديسكورد)"), inline: true },
+            { name: L("Private Profile", "خصوصية البروفايل"), value: privateProfile ? L("On — others only see limited info", "شغالة — الباقي يشوفون معلومات محدودة بس") : L("Off — others see your full profile", "متوقفة — الباقي يشوفون بروفايلك كامل"), inline: true },
         )
         .setColor(COLORS.default);
 }
@@ -60,8 +59,7 @@ export const profileSettingsPrivacyHandler: ComponentHandler<ButtonInteraction> 
         const newValue = !(await UserRepository.getPrivateProfile(userId));
         await UserRepository.setPrivateProfile(userId, interaction.user.username, newValue);
 
-        const lang = currentLang();
-        await interaction.update({ embeds: [await buildSettingsEmbed(interaction.user, lang)], components: [buildProfileSettingsRow(userId, lang, newValue)] });
+        await interaction.update({ embeds: [await buildSettingsEmbed(interaction.user)], components: [buildProfileSettingsRow(userId, newValue)] });
     },
 };
 

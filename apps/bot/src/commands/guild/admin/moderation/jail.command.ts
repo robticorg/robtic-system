@@ -12,7 +12,6 @@ import { COLORS, MEMBER_PUNISHMENTS } from "@constants";
 import { setLevelRole, addPunishRole, removePunishRole } from "@bot/utils/moderation/punish-roles";
 import { PunishmentRepository, ReasonRepository } from "@database/repositories";
 import { L, errorText } from "@utils";
-import { getUserLang, t } from "@bot/utils/lang";
 import { getLogChannel } from "@bot/utils/server-log";
 import { needsProof, buildProofModal, openProofRequest, sendShortcutProofDM } from "@bot/utils/moderation/punish-flow";
 import { punishBlocker } from "./warn.command";
@@ -66,15 +65,14 @@ export async function executeBan(
 
     const user = await client.users.fetch(targetId).catch(() => null);
     if (user) {
-        const lang = await getUserLang(member);
         const localReason = reason;
         const dmEmbed = new EmbedBuilder()
-            .setTitle(permanent ? t("moderation.ban_title_perm", lang) : t("moderation.ban_title_temp", lang))
+            .setTitle(permanent ? L("🔨 You have been permanently banned", "🔨 تم باندك نهائيًا") : L("🔨 You have been temporarily banned", "🔨 تم باندك مؤقتًا"))
             .setColor(COLORS.moderation)
             .setDescription(
                 permanent
-                    ? t("moderation.ban_desc_perm", lang, { reason: localReason })
-                    : t("moderation.ban_desc_temp", lang, { reason: localReason, duration: String(durationDays) }),
+                    ? L(`You have been permanently banned by the **Moderation Team**.\n\n**Reason:**\n${localReason}\n\nIf you believe this was a mistake or would like more information, please contact the server staff.`, `تم باندك نهائيًا من قبل **الستاف**.\n\n**السبب:**\n${localReason}\n\nإذا تشوف إنه في خطأ أو تبي تفاصيل أكثر، تواصل مع ستاف السيرفر.`)
+                    : L(`You have been temporarily banned by the **Moderation Team**.\n\n**Reason:**\n${localReason}\n**Duration:** ${durationDays} day(s)\n\nIf you believe this was a mistake or would like more information, please contact the server staff.`, `تم باندك مؤقتًا من قبل **الستاف**.\n\n**السبب:**\n${localReason}\n**المدة:** ${durationDays} يوم\n\nإذا تشوف إنه في خطأ أو تبي تفاصيل أكثر، تواصل مع ستاف السيرفر.`),
             )
             .setTimestamp();
         await user.send({ embeds: [dmEmbed] }).catch(() => null);

@@ -15,6 +15,7 @@ import {
 } from "@bot/utils/roles-view/roles-view";
 import { ROLES_BUTTON_ID, ROLES_FILTER_MODAL_ID, ROLES_SEARCH_MODAL_ID, buildRolesFilterModal, buildRolesSearchModal } from "@bot/utils/roles-view/roles-panel";
 import { getStaffRoles } from "@core/staff-api";
+import { runWithLang } from "@utils/lang-context";
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail = "") => {
@@ -31,7 +32,7 @@ const row = (over: Partial<RoleRow>): RoleRow => ({ id: "1", name: "Role", posit
     const plain = roleBlock(row({ id: "7", name: "Fan", kind: "member", members: 1 }));
     check("a plain role has no type", plain === "**Fan**\nID: `7`\n<@&7> • 1 member", JSON.stringify(plain));
     check("markdown in a name is escaped", roleBlock(row({ name: "*Bold*" })).startsWith("**\\*Bold\\***"));
-    check("Arabic", roleBlock(row({ id: "9", name: "VIP", kind: "booster", members: 3 }), "ar").endsWith("3 عضو • 💎 بوستر"));
+    check("Arabic", runWithLang("ar", () => roleBlock(row({ id: "9", name: "VIP", kind: "booster", members: 3 }))).endsWith("3 عضو • 💎 بوستر"));
 }
 
 // Classification.

@@ -1,7 +1,7 @@
-import { MessageFlags, type ButtonInteraction, type GuildMember, type ModalSubmitInteraction } from "discord.js";
+import { L } from "@utils/lang-context";
+import { MessageFlags, type ButtonInteraction, type ModalSubmitInteraction } from "discord.js";
 import type { ComponentHandler } from "@typings/command";
 import { verifyInvoker } from "@bot/utils/interaction";
-import { getUserLang, t } from "@bot/utils/lang";
 import { parseOptionalCount, type RoleFilter, type RoleKind, type RoleSort } from "@bot/utils/roles-view/roles-view";
 import {
     ROLES_BUTTON_ID,
@@ -19,8 +19,7 @@ import {
 async function sessionFor(interaction: ButtonInteraction | ModalSubmitInteraction, sessionId: string): Promise<RolesSession | null> {
     const session = getRolesSession(sessionId);
     if (!session) {
-        const lang = await getUserLang(interaction.member as GuildMember | null);
-        await interaction.reply({ content: t("roles.expired", lang), flags: MessageFlags.Ephemeral }).catch(() => null);
+        await interaction.reply({ content: L(`This roles panel has expired. Run \`roles\` again.`, `انتهت صلاحية هذي القائمة. اكتب \`roles\` من جديد.`), flags: MessageFlags.Ephemeral }).catch(() => null);
         return null;
     }
     return (await verifyInvoker(interaction, session.invokerId)) ? session : null;
@@ -80,7 +79,7 @@ const rolesFilter: ComponentHandler<ModalSubmitInteraction> = {
         const minMembers = parseOptionalCount(interaction.fields.getTextInputValue(ROLES_FIELDS.minMembers));
 
         if (orderMin === null || orderMax === null || minMembers === null) {
-            await interaction.reply({ content: t("roles.bad_number", session.lang), flags: MessageFlags.Ephemeral });
+            await interaction.reply({ content: L("Level and members must be whole numbers (or left empty).", "المستوى وعدد الأعضاء لازم تكون أرقام صحيحة (أو اتركها فاضية)."), flags: MessageFlags.Ephemeral });
             return;
         }
 

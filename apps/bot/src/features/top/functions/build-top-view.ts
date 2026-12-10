@@ -1,3 +1,4 @@
+import { L } from "@utils/lang-context";
 import {
     ActionRowBuilder,
     AttachmentBuilder,
@@ -23,7 +24,6 @@ import {
 import { buttonEmoji, emoji } from "@config";
 import { BranchAssetRepository, ServerConfigRepository } from "@database/repositories";
 import type { Lang } from "@typings/lang";
-import { t } from "@bot/utils/lang";
 import { formatVoiceDuration } from "@bot/features/voice/utils/format-duration";
 import { buildRankRows, type RankRows } from "../utils/rank-lines";
 import { getActivitySeries } from "../chart/activity-series";
@@ -66,27 +66,62 @@ async function topStyle(guildId: string): Promise<TopStyle> {
     };
 }
 
+const CATEGORY_LABEL: Record<TopCategory, readonly [string, string]> = {
+    messages: ["Messages", "الرسائل"],
+    voice: ["Time", "الوقت"],
+    "messages-xp": ["XP", "الخبرة"],
+    "voice-xp": ["XP", "الخبرة"],
+    xp: ["XP", "الخبرة"],
+    streak: ["Streak", "الستريك"],
+    combo: ["Combo", "الكومبو"],
+    points: ["Points", "النقاط"],
+};
+
+const BOARD_TITLE: Record<TopCategory, readonly [string, string]> = {
+    messages: ["TOP TEXT", "توب الكتابي"],
+    voice: ["TOP VOICE", "توب الفويس"],
+    "messages-xp": ["TOP TEXT XP", "توب خبرة الكتابي"],
+    "voice-xp": ["TOP VOICE XP", "توب خبرة الفويس"],
+    xp: ["TOP XP", "توب الخبرة"],
+    streak: ["TOP STREAK", "توب الستريك"],
+    combo: ["TOP COMBO", "توب الكومبو"],
+    points: ["TOP POINTS", "توب النقاط"],
+};
+
+const PERIOD_LABEL: Record<ComboLeaderboardPeriod, readonly [string, string]> = {
+    daily: ["Today", "اليوم"],
+    weekly: ["This week", "هذا الأسبوع"],
+    monthly: ["This month", "هذا الشهر"],
+    alltime: ["All time", "كل الوقت"],
+};
+
+const CHART_CHANGE: Record<Exclude<ComboLeaderboardPeriod, "alltime">, readonly [string, string]> = {
+    daily: ["vs yesterday", "مقارنة بأمس"],
+    weekly: ["vs last week", "مقارنة بالأسبوع الماضي"],
+    monthly: ["vs last month", "مقارنة بالشهر الماضي"],
+};
+
 /** `Messages: **2051**`, `Time: **15h 29m**`. */
-function valueText(category: TopCategory, value: number, lang: Lang): string {
+function valueText(category: TopCategory, value: number): string {
     const shown = category === "voice" ? formatVoiceDuration(value) : value.toLocaleString("en-US");
-    return `${t(`top.label_${category}`, lang)}: **${shown}**`;
+    return `${L(...CATEGORY_LABEL[category])}: **${shown}**`;
 }
 
 /** One board: its title, then a row per rank with a thin line between. */
-function addBoard(container: ContainerBuilder, lines: string[], category: TopCategory, period: ComboLeaderboardPeriod, ranks: RankRows, lang: Lang): void {
+function addBoard(container: ContainerBuilder, lines: string[], category: TopCategory, period: ComboLeaderboardPeriod, ranks: RankRows): void {
     const icon = category === "messages" ? emoji("top_text") : category === "voice" ? emoji("top_voice") : emoji("top_board");
-    const title = t(`top.board_${category}`, lang);
-    const head = `${icon} **${title}** · ${t(`top.when_${period}`, lang)}`;
+    const title = L(...BOARD_TITLE[category]);
+    const head = `${icon} **${title}** · ${L(...PERIOD_LABEL[period])}`;
     container.addTextDisplayComponents(d => d.setContent(head));
     lines.push(head);
 
     if (!ranks.rows.length) {
-        container.addTextDisplayComponents(d => d.setContent(`-# ${t("top.no_entries", lang)}`));
-        lines.push(`-# ${t("top.no_entries", lang)}`);
+        container.addTextDisplayComponents(d => d.setContent(`-# ${L("No entries yet.", "ماعندنا بيانات لين الحين.")}`));
+        lines.push(`-# ${L("No entries yet.", "ماعندنا بيانات لين الحين.")}`);
         return;
     }
     for (const row of ranks.rows) {
-        const line = `${emoji("top_rank")} ${row.rank} | <@${row.entry.discordId}> — ${valueText(category, row.entry.value, lang)}`;
+        const line = `${emoji("top_rank")} ${row.rank} | <@${row.entry.discordId}> — ${valueText(category, row.entry.value)}`;
         container.addSeparatorComponents(s => s.setDivider(true).setSpacing(SeparatorSpacingSize.Small));
         container.addTextDisplayComponents(d => d.setContent(line));
         lines.push(line);
@@ -96,9 +131,9 @@ function addBoard(container: ContainerBuilder, lines: string[], category: TopCat
 /** Chart titles and labels per period. */
 function chartText(period: ComboLeaderboardPeriod, lang: Lang) {
     return {
-        title: t(`top.chart_title_${period}`, lang),
-        totalLabel: t("top.chart_total", lang),
-        changeLabel: period === "alltime" ? null : t(`top.chart_change_${period}`, lang),
+        title: period === "alltime" ? L("Message activity - Last 12 months", "معدل نشاط الرسائل - آخر 12 شهر") : `${L("Message activity", "معدل نشاط الرسائل")} - ${L(...PERIOD_LABEL[period])}`,
+        totalLabel: L("Messages", "عدد الرسائل"),
+        changeLabel: period === "alltime" ? null : L(...CHART_CHANGE[period]),
         rtl: lang === "ar",
     };
 }
@@ -133,10 +168,10 @@ export async function buildTopView(
 
     boards.forEach((category, i) => {
         if (i > 0) { container.addSeparatorComponents(s => s.setDivider(true).setSpacing(SeparatorSpacingSize.Small)); lines.push(""); }
-        addBoard(container, lines, category, period, ranks[i]!, lang);
+        addBoard(container, lines, category, period, ranks[i]!);
     });
 
-    const footer = t("top.footer", lang, { page: `${index + 1}`, pages: `${pages}`, user: viewer.name });
+    const footer = L(`Page ${index + 1} of ${pages} • Requested by ${viewer.name}`, `صفحة ${index + 1} من ${pages} • طلب من ${viewer.name}`);
     container.addSeparatorComponents(s => s.setDivider(true).setSpacing(SeparatorSpacingSize.Small));
     container.addTextDisplayComponents(d => d.setContent(`-# ${footer} • <t:${Math.floor(Date.now() / 1000)}:f>`));
     let chart = false;

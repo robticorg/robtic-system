@@ -157,7 +157,7 @@ audit-log feature, AI questions, autoreply, tempvoice, invites core, discord-out
 - One-function folders merged: access, interaction, streak, registration, decay, XP level math and rules, libs/utils.
 
 **Left for later (not done here):**
-- Move the `t()` + messages.json strings (~90 calls) to `L()`.
+- ~~Move the `t()` + messages.json strings (~90 calls) to `L()`.~~ Done: `t()`, `translate.ts` and `messages.json` are gone; every text uses `L()`.
 - Merge the shared parts of `/jail` and `/mute`.
 - One placeholder filler for welcome/invites/level-up.
 - Share the two canvas card renderers.

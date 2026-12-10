@@ -1,7 +1,8 @@
+import { L } from "@utils/lang-context";
 import type { GuildMember } from "discord.js";
 import type { FeatureSubcommandHandler } from "@typings/feature";
 import { TOP_ALL_CATEGORIES, TOP_CATEGORIES, type ComboLeaderboardPeriod, type TopCategory } from "@constants";
-import { getUserLang, t } from "@bot/utils/lang";
+import { getUserLang } from "@bot/utils/lang";
 import { buildTopView, type TopScope } from "../utils";
 
 const DEFAULT_PERIOD: ComboLeaderboardPeriod = "daily";
@@ -67,14 +68,14 @@ export const show: FeatureSubcommandHandler = async (interaction, _client) => {
     const lang = await getUserLang(interaction.member as GuildMember | null);
 
     if (!guild) {
-        await interaction.editReply({ content: t("combo.guild_only", lang) });
+        await interaction.editReply({ content: L("This command can only be used inside a server.", "هالأمر يشتغل بس داخل سيرفر.") });
         return;
     }
 
     const request = resolveRequest(interaction.options.getString("category"), interaction.options.getString("period"));
     if (!request) {
         await interaction.editReply({
-            content: t("top.unknown_category", lang, { categories: TOP_CATEGORIES.join(", ") }),
+            content: L(`Unknown leaderboard. Pick one of: ${TOP_CATEGORIES.join(", ")}.`, `لوحة غير معروفة. اختر وحدة من: ${TOP_CATEGORIES.join(", ")}.`),
         });
         return;
     }

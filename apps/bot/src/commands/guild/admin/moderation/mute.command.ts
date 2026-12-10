@@ -12,7 +12,6 @@ import { COLORS, MEMBER_PUNISHMENTS } from "@constants";
 import { setLevelRole, addPunishRole } from "@bot/utils/moderation/punish-roles";
 import { PunishmentRepository, ReasonRepository } from "@database/repositories";
 import { L, errorText } from "@utils";
-import { getUserLang, t } from "@bot/utils/lang";
 import { getLogChannel } from "@bot/utils/server-log";
 import { needsProof, buildProofModal, openProofRequest, sendShortcutProofDM } from "@bot/utils/moderation/punish-flow";
 import { punishBlocker } from "./warn.command";
@@ -57,11 +56,10 @@ export async function executeMute(
 
     const user = await client.users.fetch(targetId).catch(() => null);
     if (user) {
-        const lang = await getUserLang(member);
         const dmEmbed = new EmbedBuilder()
-            .setTitle(t("moderation.mute_title", lang))
+            .setTitle(L("🔇 You have been muted", "🔇 تم ميوتك"))
             .setColor(COLORS.moderation)
-            .setDescription(t("moderation.mute_desc", lang, { reason: reason, duration: String(durationHours) }))
+            .setDescription(L(`You have been muted by the **Moderation Team**.\n\n**Reason:**\n${reason}\n**Duration:** ${durationHours} hour(s)\n\nIf you believe this was a mistake or would like more information, please contact the server staff.`, `تم ميوتك من قبل **الستاف**.\n\n**السبب:**\n${reason}\n**المدة:** ${durationHours} ساعة\n\nإذا تشوف إنه في خطأ أو تبي تفاصيل أكثر، تواصل مع ستاف السيرفر.`))
             .setTimestamp();
         await user.send({ embeds: [dmEmbed] }).catch(() => null);
     }

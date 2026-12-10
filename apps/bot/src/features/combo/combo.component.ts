@@ -11,7 +11,7 @@ import { buildStatusEmbed } from "./utils/combo-embeds";
 registerProfileTab({
     key: "combo",
     feature: "combo",
-    render: (guild, target, lang) => buildStatusEmbed(guild, target, lang as never),
+    render: (guild, target) => buildStatusEmbed(guild, target),
 });
 
 export default {
