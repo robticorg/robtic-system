@@ -1,5 +1,7 @@
 export {
     fakeWindowStart,
+    detectUsedInvite,
+    type InviteUseSnapshot,
     inviteTotal,
     processInviteJoin,
     processInviteLeave,

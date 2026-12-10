@@ -4,6 +4,7 @@ import { PunishConfigRepository } from "@database/repositories/PunishConfigRepos
 import { MEMBER_PUNISHMENTS } from "@constants";
 import { levelPoints, warnPointsOf } from "@constants/warnings";
 import { L } from "@utils/lang-context";
+import { isDuplicateKey } from "../duplicate-key";
 
 /** How many times a new case retries when another one took its number at the same moment. */
 const CASE_RETRIES = 5;
@@ -25,7 +26,7 @@ export class PunishmentRepository {
             try {
                 return await Punishment.create({ ...data, caseId: formatCase(next) });
             } catch (err) {
-                if ((err as { code?: number }).code !== 11000 || attempt >= CASE_RETRIES) throw err;
+                if (!isDuplicateKey(err) || attempt >= CASE_RETRIES) throw err;
             }
         }
     }
@@ -41,13 +42,6 @@ export class PunishmentRepository {
 
     static async findAllByUserAndType(userId: string, guildId: string, type: IPunishment["type"]): Promise<IPunishment[]> {
         return Punishment.find({ userId, guildId, type }).sort({ createdAt: -1 });
-    }
-
-    static async findExpired(): Promise<IPunishment[]> {
-        return Punishment.find({
-            active: true,
-            expiresAt: { $lte: new Date() },
-        });
     }
 
     static async deactivate(caseId: string, guildId: string): Promise<IPunishment | null> {

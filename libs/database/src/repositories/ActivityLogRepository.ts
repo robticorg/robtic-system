@@ -1,4 +1,5 @@
 import { ActivityLog, type IActivityLog, type ActivityLogType } from "@database/models/ActivityLog";
+import { isDuplicateKey } from "../duplicate-key";
 
 export class ActivityLogRepository {
     static async log(data: {
@@ -23,7 +24,7 @@ export class ActivityLogRepository {
             await ActivityLog.create({ ...data, key });
             return true;
         } catch (err) {
-            if ((err as { code?: number }).code === 11000) return false;
+            if (isDuplicateKey(err)) return false;
             throw err;
         }
     }

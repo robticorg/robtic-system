@@ -5,7 +5,8 @@ import {
     type ChatInputCommandInteraction,
 } from "discord.js";
 import type { BotClient } from "@core/bot-client";
-import { AUDIT_MESSAGES as AUDIT, MODERATION_ACTION_MESSAGES as MSG } from "@constants";
+import { MODERATION_ACTION_MESSAGES as MSG } from "@constants";
+import { L } from "@utils";
 import { resolveUserId } from "@bot/utils/moderation/hierarchy";
 
 /**
@@ -44,7 +45,7 @@ export default {
             return;
         }
 
-        const reason = interaction.options.getString("reason")?.trim() || AUDIT.noReasonProvided;
+        const reason = interaction.options.getString("reason")?.trim() || L("No reason given", "بدون سبب");
 
         if (!guild.members.me?.permissions.has(PermissionFlagsBits.BanMembers)) {
             await interaction.reply({ content: MSG.banMissingPermission, flags: MessageFlags.Ephemeral });

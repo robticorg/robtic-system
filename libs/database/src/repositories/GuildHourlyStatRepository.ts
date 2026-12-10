@@ -1,4 +1,5 @@
 import { GuildHourlyStat } from "@database/models/GuildHourlyStat";
+import { isDuplicateKey } from "../duplicate-key";
 
 /** How long an hourly row is kept: the chart compares today with yesterday, so a week is plenty. */
 const KEEP_MS = 8 * 86_400_000;
@@ -12,7 +13,7 @@ export class GuildHourlyStatRepository {
         const filter = { guildId, day };
         // The array has to exist before $inc can address its slots, so the first write of a day creates it.
         await GuildHourlyStat.updateOne(filter, { $setOnInsert: { hours: Array(24).fill(0), expiresAt: new Date(Date.parse(`${day}T00:00:00Z`) + KEEP_MS) } }, { upsert: true }).catch(err => {
-            if ((err as { code?: number }).code !== 11000) throw err;
+            if (!isDuplicateKey(err)) throw err;
         });
         await GuildHourlyStat.updateOne(filter, { $inc: inc });
     }

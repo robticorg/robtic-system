@@ -1,7 +1,7 @@
 import type { GuildMember } from "discord.js";
 import type { BotClient } from "@core/bot-client";
 import type { CommandConfig } from "@typings/command";
-import { DEFAULT_PREFIX, STAFF_TIER_THRESHOLDS } from "@constants";
+import { DEFAULT_PREFIX } from "@constants";
 import {
     ServerConfigRepository,
     SuperUserRepository,
@@ -10,7 +10,7 @@ import {
     StaffTierRepository,
 } from "@database/repositories";
 import { listFeatureManifests, isFeatureEnabled } from "@core/features";
-import { getMemberLevel, isGuildOperator, hasGuildBotAdmin } from "@bot/utils/access";
+import { commandGate, getMemberLevel, isGuildOperator, hasGuildBotAdmin } from "@bot/utils/access";
 import { isChatInputCommand } from "./command-usage";
 
 export interface HelpContext {
@@ -80,14 +80,8 @@ export async function buildHelpContext(
     }
 
     const canRun = (command: CommandConfig): boolean => {
-        if (isSuperUser) return true;
-        if (command.scope === "admin") return false;
-        if (isOperator) return true;
-        if (grantedCommands.has((command.data as { name: string }).name)) return true;
-        if (score >= STAFF_TIER_THRESHOLDS.lead) return true;
-        if (command.requiredPermission && score < command.requiredPermission) return false;
-        if (command.access === "admin") return isBotAdmin;
-        return true;
+        const gate = commandGate(command, { superUser: isSuperUser, operator: isOperator, granted: grantedCommands.has((command.data as { name: string }).name), score });
+        return gate === "ok" || (gate === "botAdmin" && isBotAdmin);
     };
 
     const shortcutsByTarget = new Map<string, string[]>();

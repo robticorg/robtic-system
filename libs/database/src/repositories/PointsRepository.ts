@@ -1,5 +1,6 @@
 import { Point, type IPoint } from "@database/models/Point";
 import { PointHistory, type PointSource } from "@database/models/PointHistory";
+import { isDuplicateKey } from "../duplicate-key";
 
 export interface PointMovement {
     guildId: string;
@@ -124,7 +125,7 @@ export class PointsRepository {
 
             return (result.upsertedCount ?? 0) > 0;
         } catch (err) {
-            if ((err as { code?: number }).code === 11000) return false;
+            if (isDuplicateKey(err)) return false;
             throw err;
         }
     }

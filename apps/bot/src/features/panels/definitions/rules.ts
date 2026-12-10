@@ -1,5 +1,5 @@
 import { ContainerBuilder, ButtonStyle } from "discord.js";
-import type { PanelDefinition } from "../registry";
+import type { PanelDefinition } from "@typings/panel";
 import type { Lang } from "@bot/utils/lang";
 import { BRANCH_EMOJIS as emoji } from "@config";
 import { BRANCH_CONFIG } from "@config";

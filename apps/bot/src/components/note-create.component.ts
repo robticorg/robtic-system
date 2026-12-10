@@ -16,7 +16,8 @@ const noteCreate: ComponentHandler<ModalSubmitInteraction> = {
         const userId = interaction.customId.replace("note_create_", "");
         const content = interaction.fields.getTextInputValue("note_content");
 
-        await NoteRepository.create(userId, content, interaction.user.id);
+        if (!interaction.guildId) return;
+        await NoteRepository.create(interaction.guildId, userId, content, interaction.user.id);
 
         await interaction.editReply({
             content: L(`<:success:1578749069147504650> Note added for <@${userId}>.`, `<:success:1578749069147504650> تمت إضافة ملاحظة على <@${userId}>.`),

@@ -1,5 +1,5 @@
 import type { Guild } from "discord.js";
-import { ComboRepository, ComboUserStatsRepository } from "@database/repositories";
+import { ComboRepository, ComboSettingsRepository, ComboUserStatsRepository } from "@database/repositories";
 import { finalizeExpiredCombos } from "../combo";
 import { computeHeat } from "../heat";
 import { snapshotActivePairs } from "../leaderboard";
@@ -28,10 +28,15 @@ export async function processGuildCombos(guild: Guild): Promise<void> {
         await snapshotActivePairs(guild.id, stillActive);
     }
 
+    // The champion role is optional: without one set (most servers) the all-time stats aren't read at all.
+    const roleId = (await ComboSettingsRepository.get(guild.id))?.championRoleId;
+    const role = roleId ? guild.roles.cache.get(roleId) : undefined;
+    if (!role) return;
+
     const allTimeStats = await ComboUserStatsRepository.getAllForGuild(guild.id);
     for (const stat of allTimeStats) {
         scoreByUser.set(stat.discordId, Math.max(scoreByUser.get(stat.discordId) ?? 0, stat.bestComboScore));
     }
 
-    await syncChampionRole(guild, scoreByUser);
+    await syncChampionRole(guild, role, scoreByUser);
 }

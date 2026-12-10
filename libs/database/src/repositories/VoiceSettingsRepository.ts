@@ -30,10 +30,6 @@ export class VoiceSettingsRepository {
         return settings;
     }
 
-    static async editChannel(guildId: string, field: "trackedChannelIds" | "excludedChannelIds", channelId: string, action: "add" | "remove"): Promise<IVoiceSettings> {
-        return this.update(guildId, action === "add" ? { $addToSet: { [field]: channelId } } : { $pull: { [field]: channelId } });
-    }
-
     static invalidate(guildId: string): void {
         cache.delete(guildId);
     }

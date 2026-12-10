@@ -5,7 +5,7 @@ import { PunishRequestRepository, ReasonRepository } from "@database/repositorie
 import { L, errorText, runWithLang } from "@utils";
 import { getGuildLang } from "@bot/utils/lang";
 import { getMemberLevel } from "@bot/utils/access";
-import { parseProofCustomId, postProof, requestApproval, getOptionalUploadedFileUrl, getOptionalText } from "../../utils/moderation/punish-flow";
+import { postProof, requestApproval, getOptionalUploadedFileUrl, getOptionalText } from "../../utils/moderation/punish-flow";
 import { applyPunishment, type PunishmentToApply } from "@bot/utils/moderation/punish-flow/apply-request";
 
 /**
@@ -13,23 +13,16 @@ import { applyPunishment, type PunishmentToApply } from "@bot/utils/moderation/p
  * then the punishment is applied, or sent for approval when the moderator is junior. A request is used once.
  */
 export default {
-    customId: /^punish_proof(:[a-f0-9]{24}|_(warn|mute|ban)_.+)$/,
+    customId: /^punish_proof:[a-f0-9]{24}$/,
 
     async run(interaction: ModalSubmitInteraction, client: BotClient) {
-        const parsed = parseProofCustomId(interaction.customId);
-        if (!parsed) return;
-
-        let p: PunishmentToApply & { guildId: string };
-        if ("requestId" in parsed) {
-            const request = await PunishRequestRepository.claim(parsed.requestId, "proof", "approved", interaction.user.id);
-            if (!request || request.moderatorId !== interaction.user.id) {
-                await interaction.reply({ content: errorText(L("This form was already used, or has expired.", "هذا النموذج مستخدم من قبل أو انتهت صلاحيته.")), flags: MessageFlags.Ephemeral });
-                return;
-            }
-            p = { guildId: request.guildId, type: request.type, targetId: request.targetId, reasonKey: request.reasonKey, moderatorId: request.moderatorId, extra: request.extra };
-        } else {
-            p = { ...parsed };
+        const requestId = interaction.customId.slice("punish_proof:".length);
+        const request = await PunishRequestRepository.claim(requestId, "proof", "approved", interaction.user.id);
+        if (!request || request.moderatorId !== interaction.user.id) {
+            await interaction.reply({ content: errorText(L("This form was already used, or has expired.", "هذا النموذج مستخدم من قبل أو انتهت صلاحيته.")), flags: MessageFlags.Ephemeral });
+            return;
         }
+        const p: PunishmentToApply & { guildId: string } = { guildId: request.guildId, type: request.type, targetId: request.targetId, reasonKey: request.reasonKey, moderatorId: request.moderatorId, extra: request.extra };
 
         // From a DM there is no server in the event, so the server's own language is picked here.
         await runWithLang(await getGuildLang(p.guildId), async () => {

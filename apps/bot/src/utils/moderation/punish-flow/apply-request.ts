@@ -32,5 +32,5 @@ export async function applyPunishment(client: BotClient, guild: Guild, p: Punish
     }
     const permanent = p.extra === "perm";
     const days = permanent ? 0 : clamp(parseInt(p.extra, 10) || 7, 1, JAIL_MAX_DAYS);
-    return (await executeBan(client, guild.id, p.targetId, username, reason, p.moderatorId, member, permanent, days, guild)).embed;
+    return (await executeBan(client, guild.id, p.targetId, username, reason, p.moderatorId, member, permanent, days)).embed;
 }

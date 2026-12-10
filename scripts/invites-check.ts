@@ -3,7 +3,6 @@ import "./_english";
 import {
     inviteTotal,
     plural,
-    formatBonusPercent,
     vanityJoinMessage,
     invitedJoinMessage,
     unknownJoinMessage,
@@ -19,7 +18,7 @@ import {
 import { hasTicketName } from "@bot/features/invites/utils/ticket-channels";
 import { INFO_PAGE_ID } from "@bot/features/invites/utils/info-view";
 import { invitesFeature } from "@bot/features/invites/invites";
-import { detectUsedInvite, inviteBonusBp, type InviteUseSnapshot } from "@core/rewards";
+import { detectUsedInvite, type InviteUseSnapshot } from "@core/invites";
 import { INVITES_CONFIG } from "@constants";
 
 let failures = 0;
@@ -41,16 +40,12 @@ const check = (name: string, ok: boolean, detail = "") => {
     check("unknown join still mentions the member", unknownJoinMessage("42").startsWith("**<@42>** just joined"));
 }
 
-// Totals and the bonus line.
+// Totals.
 {
     check("total is joins minus leaves", inviteTotal({ joins: 12, leaves: 3 }) === 9);
     check("total never goes negative", inviteTotal({ joins: 1, leaves: 4 }) === 0);
     check("plural", plural(0, "invite") === "0 invites" && plural(1, "invite") === "1 invite" && plural(2, "invite") === "2 invites");
-    check("bonus: 4 active credits shows 4%", formatBonusPercent(inviteBonusBp(4)) === "4%", formatBonusPercent(inviteBonusBp(4)));
-    check("bonus: capped at 10%", formatBonusPercent(inviteBonusBp(25)) === "10%");
-    check("bonus: none shows 0%", formatBonusPercent(0) === "0%");
-    check("bonus: fractional basis points keep their decimals", formatBonusPercent(250) === "2.5%" && formatBonusPercent(125) === "1.25%");
-    check("'this week' is the same 7-day window as an invite credit", INVITES_CONFIG.recentWindowDays === 7);
+    check("'this week' is a 7-day window", INVITES_CONFIG.recentWindowDays === 7);
 }
 
 // `/info` paging: 10 per page.
@@ -78,7 +73,7 @@ const check = (name: string, ok: boolean, detail = "") => {
         new Map([[vanity.code, { ...vanity, uses: 41 }], [regular.code, regular]]),
     );
     check("a vanity join is detected as the vanity invite", used?.vanity === true && used.code === "robtic");
-    check("a vanity join has no inviter to credit", used?.inviterId === null);
+    check("a vanity join has no inviter", used?.inviterId === null);
 }
 
 // Manifest.

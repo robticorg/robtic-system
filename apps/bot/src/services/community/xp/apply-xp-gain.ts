@@ -2,10 +2,9 @@ import type { Guild } from "discord.js";
 import { ActivityRepository, ActivityLogRepository, PeriodicStatRepository } from "@database/repositories";
 import type { IActivityXP } from "@database/models";
 import { calculateLevel, type XpKind } from "@core/xp";
-import { publishMetric } from "@core/metrics";
 import { Logger } from "@logger";
 import { announceLevelUp } from "./announce-level-up";
-import { grantLevelRewards } from "./grant-level-rewards";
+import { grantLevelRewards } from "./level-rewards";
 
 import { L } from "@utils";
 export interface XpGainResult {
@@ -34,8 +33,6 @@ export async function applyXpGain(
 ): Promise<XpGainResult> {
     await PeriodicStatRepository.incrementAllPeriods(guildId, "xp", discordId, xp);
 
-    publishMetric({ guildId, discordId, username, metric: "xp", value: xp });
-
     const levelField = kind === "message" ? "messageLevel" : "voiceLevel";
     const previousLevel = previous[levelField] ?? 0;
     const newLevel = calculateLevel(kind === "message" ? updated.messageXP : updated.voiceXP);
@@ -50,8 +47,6 @@ export async function applyXpGain(
     }
 
     if (leveledUp) {
-        publishMetric({ guildId, discordId, username, metric: "levelUp", value: newLevel - previousLevel });
-
         Logger.debug(`${username} ${kind} level up: ${previousLevel} → ${newLevel} (${kind} XP: ${kind === "message" ? updated.messageXP : updated.voiceXP})`, ctx);
 
         await ActivityLogRepository.log({

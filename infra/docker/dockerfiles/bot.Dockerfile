@@ -8,19 +8,13 @@ COPY apps/bot/package.json ./apps/bot/
 COPY libs/core/package.json ./libs/core/
 COPY libs/database/package.json ./libs/database/
 COPY libs/types/package.json ./libs/types/
-COPY libs/sdk/package.json ./libs/sdk/
 COPY libs/config/package.json ./libs/config/
 COPY libs/constants/package.json ./libs/constants/
 COPY libs/utils/package.json ./libs/utils/
 COPY libs/logger/package.json ./libs/logger/
-COPY libs/cache/package.json ./libs/cache/
-COPY libs/events/package.json ./libs/events/
 COPY libs/shared/package.json ./libs/shared/
 COPY libs/queue/package.json ./libs/queue/
-COPY libs/internal-api/package.json ./libs/internal-api/
-COPY libs/internal-client/package.json ./libs/internal-client/
 COPY apps/worker/package.json ./apps/worker/
-COPY internal-api/invites/package.json ./internal-api/invites/
 # The workflow passes its GITHUB_TOKEN as the npm_token secret: @robticorg/* packages come from GitHub Packages.
 RUN --mount=type=secret,id=npm_token NPM_TOKEN="$(cat /run/secrets/npm_token)" bun install --frozen-lockfile
 
@@ -41,13 +35,11 @@ RUN apt-get update \
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json tsconfig.json ./
-# One image, several roles (see docker-compose.yml): the Gateway (apps/bot, the default CMD), the
-# background worker (apps/worker) and the internal APIs
-# (internal-api/*) — same code and libs, a different start command per Compose service, so CI
-# still builds and deploys a single image.
+# One image, two roles (see portainer-robtic-bots.yml): the Gateway (apps/bot, the default CMD) and
+# the background worker (apps/worker) — same code and libs, a different start command, so CI still
+# builds and deploys a single image.
 COPY apps/bot ./apps/bot
 COPY apps/worker ./apps/worker
-COPY internal-api ./internal-api
 COPY libs ./libs
 COPY images ./images
 

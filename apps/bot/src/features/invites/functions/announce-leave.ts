@@ -3,7 +3,7 @@ import { designPayload, type AnnounceDesign } from "@bot/utils/announce-design";
 import type { Guild, MessageCreateOptions } from "discord.js";
 import { inviteLogChannel } from "./invite-log-channel";
 import { inviterName } from "./inviter-name";
-import { invitesBackend } from "./invites-backend";
+import { getInviteStats } from "@core/invites";
 import { fillInviteText, invitedLeaveMessage, unknownLeaveMessage, vanityLeaveMessage } from "../utils/invite-format";
 
 /**
@@ -31,7 +31,7 @@ export async function announceLeave(
         const name = await inviterName(guild.client, joined.inviterId);
         values = { ...base, inviter: name };
         if (messages.leaveInvited) {
-            const invites = messages.leaveInvited.includes("[invites]") ? (await invitesBackend.stats(guild.id, joined.inviterId).catch(() => null))?.total ?? 0 : 0;
+            const invites = messages.leaveInvited.includes("[invites]") ? (await getInviteStats(guild.id, joined.inviterId).catch(() => null))?.total ?? 0 : 0;
             content = fillInviteText(messages.leaveInvited, { ...base, inviter: name, invites });
         } else content = invitedLeaveMessage(memberName, name);
     } else {

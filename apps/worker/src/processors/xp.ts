@@ -1,6 +1,6 @@
 import { UnrecoverableError } from "bullmq";
 import { applyMessageXp, type MessageXpOutcome } from "@core/xp";
-import { jobIds, type DiscordOutboxJob, type MessageXpJob } from "@queue";
+import { jobIds, type DiscordOutboxJob, type MessageXpJob, SNOWFLAKE } from "@queue";
 
 /**
  * The `xp` queue: chat XP for one message. Applies it (`@core/xp`, exactly once per job), then asks
@@ -13,7 +13,6 @@ export interface XpProcessorDeps {
     outbox: (job: DiscordOutboxJob, jobId: string) => Promise<void>;
 }
 
-const SNOWFLAKE = /^\d{17,20}$/;
 
 function validate(job: MessageXpJob): void {
     if (job?.kind !== "message-xp") throw new UnrecoverableError("unknown xp job kind");

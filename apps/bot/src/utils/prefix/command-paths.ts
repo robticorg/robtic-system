@@ -32,23 +32,6 @@ export function commandPaths(json: CommandJSON): string[] {
     return paths.length ? paths : [json.name];
 }
 
-/** Every runnable path across every loaded chat-input command. */
-export function allCommandPaths(client: BotClient): string[] {
-    const paths: string[] = [];
-
-    for (const command of client.commands.values()) {
-        const data = command.data as { toJSON?: () => CommandJSON };
-        if (typeof data.toJSON !== "function") continue;
-
-        const json = data.toJSON();
-        if (json.type !== undefined && json.type !== 1) continue;
-
-        paths.push(...commandPaths(json));
-    }
-
-    return paths.sort();
-}
-
 /** Splits a stored shortcut target into the command name and the subcommand words after it. */
 export function splitCommandPath(path: string): { name: string; subPath: string } {
     const [name = "", ...rest] = path.trim().split(/\s+/);

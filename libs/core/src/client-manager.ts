@@ -2,7 +2,6 @@ import { BotClient } from "@core/bot-client";
 import { loadModules } from "@core/loader/load-modules";
 import { clearFeatureRegistry } from "@core/features/feature-registry";
 import { clearProfileTabs } from "@core/profile/profile-tabs";
-import { clearMetricListeners } from "@core/metrics";
 import { DiscordErrorHandler } from "@core/handlers";
 import { Logger } from "@logger";
 import { BOT_DEFINITION, getMainBotToken } from "@config";
@@ -93,7 +92,6 @@ export class ClientManager {
         this.client.messageCommands.clear();
         clearFeatureRegistry();
         clearProfileTabs();
-        clearMetricListeners();
 
         await this.initialize();
         await this.client.registerSlashCommands();

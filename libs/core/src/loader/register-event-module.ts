@@ -2,7 +2,6 @@ import type { ClientEvents } from "discord.js";
 import type { BotClient } from "@core/bot-client";
 import type { EventConfig } from "@typings/event";
 import type { LoadReport } from "./load-report";
-import { shouldHandle } from "../event-guard";
 import { DEFAULT_LANG, guildIdOf, runWithLang } from "@utils";
 import { ServerConfigRepository } from "@database/repositories";
 import { warmAccent } from "../style/accent";
@@ -39,13 +38,7 @@ export function registerEventModule(client: BotClient, exported: unknown, path: 
 
         const name = entry.name as keyof ClientEvents;
         const execute = entry.execute as (...a: unknown[]) => unknown;
-        const run = async (args: unknown[]) => runWithLang(await langFor(args), () => execute(...args, client), guildIdOf(args));
-        // Split-brain gate: if another Gateway already took this event, this one doesn't handle it.
-        const listener = (...args: unknown[]) => {
-            const verdict = shouldHandle(name, args);
-            if (verdict === true) return run(args);
-            return verdict.then(handle => (handle ? run(args) : undefined));
-        };
+        const listener = async (...args: unknown[]) => runWithLang(await langFor(args), () => execute(...args, client), guildIdOf(args));
         const emitter = client.asEmitter();
 
         if (entry.once) emitter.once(name, listener);

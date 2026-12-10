@@ -24,3 +24,6 @@ export const jobIds = {
 export function newRequestId(): string {
     return randomBytes(6).toString("hex");
 }
+
+/** A Discord id as jobs carry it: queued data is checked before it is applied, and a bad id fails the job for good. */
+export const SNOWFLAKE = /^\d{17,20}$/;

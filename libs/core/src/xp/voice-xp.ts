@@ -3,7 +3,7 @@ import type { ActivityLogType } from "@database/models/ActivityLog";
 import { COMBO_LEADERBOARD_PERIODS, type ComboLeaderboardPeriod } from "@constants";
 import { periodKeyFor } from "@utils";
 import { getPointRates } from "../points/get-point-rates";
-import { calculateLevel } from "./calculate-level";
+import { calculateLevel } from "./levels";
 import type { Levels } from "./message-xp";
 
 /**

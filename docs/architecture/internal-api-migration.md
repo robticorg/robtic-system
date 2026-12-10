@@ -1,5 +1,7 @@
 # Internal API & worker migration — Phase 1 map
 
+> **Update 2026-12-10:** the Invites API (`internal-api/`, `libs/internal-api`, `libs/internal-client`), the standby Gateway (leader lock, split-brain checks) and the second worker were removed. The bot reads invites directly; one Gateway and one worker run. The queue/worker/outbox sections below still apply.
+
 Analysis of the repository as of 2026-10-05, before any architectural change. This is the
 dependency map and migration plan the refactor follows; each phase lands separately and must keep
 every existing behavior.

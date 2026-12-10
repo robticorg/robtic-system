@@ -23,7 +23,7 @@ export async function runWarnStep(client: BotClient, guildId: string, targetId: 
             }
             case "jail": {
                 const { executeBan } = await import("@bot/commands/guild/admin/moderation/jail.command");
-                await executeBan(client, guildId, targetId, targetName, reason, botId, member, false, step.amount!, guild as never);
+                await executeBan(client, guildId, targetId, targetName, reason, botId, member, false, step.amount!);
                 return L(`Jailed for ${step.amount} days (${count} warnings).`, `سجن ${step.amount} يوم (${count} تحذيرات).`);
             }
             case "timeout":

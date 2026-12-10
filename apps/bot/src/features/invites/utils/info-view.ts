@@ -1,6 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type User } from "discord.js";
 import { COLORS, INVITES_CONFIG } from "@constants";
-import { invitesBackend } from "../functions/invites-backend";
+import { listInvited } from "@core/invites";
 import { clampPage, pageCount } from "./invite-format";
 
 import { L } from "@utils";
@@ -29,11 +29,11 @@ function pageButton(invokerId: string, targetId: string, page: number, direction
  */
 export async function buildInfoView(guildId: string, invokerId: string, target: User, requestedPage: number) {
     const page0 = Math.max(0, Math.floor(requestedPage) || 0);
-    let { total: joins, rows } = await invitesBackend.invited(guildId, target.id, page0 * PAGE_SIZE, PAGE_SIZE);
+    let { total: joins, rows } = await listInvited(guildId, target.id, page0 * PAGE_SIZE, PAGE_SIZE);
     const page = clampPage(requestedPage, joins, PAGE_SIZE);
     const pages = pageCount(joins, PAGE_SIZE);
     // Asked past the end (the list shrank): fetch the last real page instead.
-    if (page !== page0) rows = (await invitesBackend.invited(guildId, target.id, page * PAGE_SIZE, PAGE_SIZE)).rows;
+    if (page !== page0) rows = (await listInvited(guildId, target.id, page * PAGE_SIZE, PAGE_SIZE)).rows;
 
     const lines = rows.map((row, i) => {
         const since = `<t:${Math.floor(Date.parse(row.joinedAt) / 1000)}:R>`;

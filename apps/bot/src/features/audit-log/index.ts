@@ -1,6 +1,5 @@
 import { createAuditProducer, getRedis, isRedisConfigured, streamClient, type AuditProducer } from "@queue";
 import { Logger } from "@logger";
-import type { AuditEvent } from "@typings/audit-event";
 import { attribution } from "./attribution";
 import { createCorrelator, type AuditPart, type Correlator } from "./correlator";
 
@@ -21,7 +20,6 @@ export function setAuditBotId(id: string | null | undefined): void {
     botId = id ?? null;
 }
 let correlator: Correlator | null = null;
-const listeners = new Set<(e: AuditEvent) => void>();
 
 function start(): Correlator {
     if (correlator) return correlator;
@@ -37,9 +35,6 @@ function start(): Correlator {
         emit: (raw) => {
             const e = attribution.apply(raw, botId);
             producer?.append(e);
-            for (const fn of listeners) {
-                try { fn(e); } catch (err) { Logger.error(`Audit log listener failed: ${String(err)}`, CTX); }
-            }
         },
     });
     return correlator;
@@ -69,12 +64,6 @@ export function collectAudit(parts: AuditPart[] | (() => AuditPart[])): void {
     } catch (err) {
         Logger.error(`Audit log: could not collect an audit entry: ${String(err)}`, CTX);
     }
-}
-
-/** In-process subscribers to finished events (the security bridge). */
-export function onAuditEvent(fn: (e: AuditEvent) => void): () => void {
-    listeners.add(fn);
-    return () => listeners.delete(fn);
 }
 
 /** Shutdown: emit what is still waiting for its other half and write the buffer. */

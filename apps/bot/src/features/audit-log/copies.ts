@@ -17,6 +17,3 @@ export function sendCopy(op: CopyOp): void {
     }
 }
 
-export async function flushCopies(): Promise<void> {
-    await producer?.flush().catch(() => {});
-}

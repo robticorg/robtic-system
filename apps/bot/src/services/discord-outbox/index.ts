@@ -1,6 +1,6 @@
 import { Worker } from "bullmq";
 import type { Client, Guild } from "discord.js";
-import { onShutdown } from "@internal-api";
+import { onShutdown } from "@core/shutdown";
 import { Logger } from "@logger";
 import { QUEUES, isRedisConfigured, redisConnection, type DiscordOutboxJob } from "@queue";
 import { announceJoin } from "@bot/features/invites/functions/announce-join";
@@ -31,7 +31,7 @@ export async function processOutboxJob(job: DiscordOutboxJob, deps: OutboxDeps):
 
     switch (job.kind) {
         case "invite-join-announcement":
-            await deps.announceJoin(guild, job.memberId, job.used, job.requestId);
+            await deps.announceJoin(guild, job.memberId, job.used);
             return "sent";
         case "invite-leave-announcement":
             await deps.announceLeave(guild, job.memberName, { source: job.source, inviterId: job.inviterId });

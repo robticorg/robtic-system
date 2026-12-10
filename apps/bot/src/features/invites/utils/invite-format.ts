@@ -1,5 +1,4 @@
 import { escapeMarkdown } from "discord.js";
-import { BP_SCALE } from "@constants";
 
 import { L } from "@utils";
 /** Moved to the invite domain (`@core/invites`); re-exported for existing callers. */
@@ -17,12 +16,6 @@ const AR_WORDS: Record<string, string> = { invite: "دعوة", join: "دخول" 
 
 export function plural(count: number, word: string): string {
     return L(`${count} ${word}${count === 1 ? "" : "s"}`, `${count} ${AR_WORDS[word] ?? word}`);
-}
-
-/** Basis points → "4%" / "2.5%". */
-export function formatBonusPercent(bp: number): string {
-    const percent = Math.max(0, bp) / (BP_SCALE / 100);
-    return `${Number.isInteger(percent) ? percent : percent.toFixed(2).replace(/0+$/, "")}%`;
 }
 
 /** A server's own announcement text (dashboard → Invites), filled the way the dashboard previews it. */

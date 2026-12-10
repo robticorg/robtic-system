@@ -6,13 +6,7 @@ export type ActivityLogType =
     | "level_up"
     | "level_down"
     | "reward_granted"
-    | "reward_removed"
-    | "staff_public_points"
-    | "staff_chat_points"
-    | "support_points"
-    | "support_claim"
-    | "support_penalty"
-    | "staff_penalty";
+    | "reward_removed";
 
 export interface IActivityLog extends Document {
     guildId: string;

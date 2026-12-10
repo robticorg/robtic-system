@@ -22,7 +22,3 @@ export async function getScoreRange(guildId: string): Promise<ScoreRange> {
     return range;
 }
 
-/** Called after an admin updates the per-guild score range so the new values take effect immediately. */
-export function invalidateScoreRangeCache(guildId: string): void {
-    scoreRangeCache.delete(guildId);
-}

@@ -24,8 +24,4 @@ export class AutoReplyRepository {
         void AutoReply.updateOne({ guildId, ruleId }, { $inc: { uses: 1 }, $set: { lastUsedAt: new Date() } }).catch(() => null);
     }
 
-    static clearCache(guildId?: string): void {
-        if (guildId) cache.delete(guildId);
-        else cache.clear();
-    }
 }

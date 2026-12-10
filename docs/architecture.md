@@ -25,7 +25,7 @@ images/     Static image assets served/attached by the bot
 | `libs/core` | Live | Bot client infrastructure (`BotClient`, `ClientManager`, module loader, feature registry), rule-based message classifiers, config, core utilities |
 | `libs/database` | Live | Mongoose models, repositories, connection — no business logic |
 | `libs/types` | Live | Shared ambient types and DTOs |
-| `libs/sdk` | Scaffold | Discord Embedded App SDK integration layer |
+
 | `libs/config` | Scaffold | Extraction target for configuration currently in `libs/core/src/config` |
 | `libs/constants` | Scaffold | Extraction target for static values (messages, colors, limits, IDs) |
 | `libs/utils` | Scaffold | Extraction target for pure utilities currently in `libs/core/src/utils` |

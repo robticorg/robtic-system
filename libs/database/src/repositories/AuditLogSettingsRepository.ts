@@ -31,9 +31,4 @@ export class AuditLogSettingsRepository {
         if (cached) delete cached.broken[key];
     }
 
-    /** First-time settings for a server that has none (the migration). Never overwrites. */
-    static async createIfMissing(doc: AuditLogSettingsDoc): Promise<boolean> {
-        const res = await AuditLogSettings.updateOne({ guildId: doc.guildId }, { $setOnInsert: { categories: doc.categories, events: doc.events, broken: {} } }, { upsert: true });
-        return res.upsertedCount > 0;
-    }
 }

@@ -4,7 +4,7 @@ import type { Guild, MessageCreateOptions } from "discord.js";
 import type { DetectedInviteUse } from "@core/invites";
 import { inviteLogChannel } from "./invite-log-channel";
 import { inviterName } from "./inviter-name";
-import { invitesBackend } from "./invites-backend";
+import { getInviteStats } from "@core/invites";
 import { fillInviteText, invitedJoinMessage, unknownJoinMessage, vanityJoinMessage } from "../utils/invite-format";
 
 /**
@@ -14,7 +14,7 @@ import { fillInviteText, invitedJoinMessage, unknownJoinMessage, vanityJoinMessa
  * Called from the `discord-outbox` queue after the worker recorded the join (or inline when Redis
  * isn't configured). Throws if the inviter's count can't be read, so the queue retries it.
  */
-export async function announceJoin(guild: Guild, memberId: string, used: DetectedInviteUse | null, requestId?: string): Promise<void> {
+export async function announceJoin(guild: Guild, memberId: string, used: DetectedInviteUse | null): Promise<void> {
     const { channel, messages, formats, designs, color } = await inviteLogChannel(guild, "join");
     if (!channel) return;
 
@@ -29,7 +29,7 @@ export async function announceJoin(guild: Guild, memberId: string, used: Detecte
         content = messages.joinVanity ? fillInviteText(messages.joinVanity, { ...base, code: used.code }) : vanityJoinMessage(memberId, used.code);
     } else if (used?.inviterId) {
         key = "joinInvited";
-        const [name, stats] = await Promise.all([inviterName(guild.client, used.inviterId), invitesBackend.stats(guild.id, used.inviterId, requestId)]);
+        const [name, stats] = await Promise.all([inviterName(guild.client, used.inviterId), getInviteStats(guild.id, used.inviterId)]);
         values = { ...base, inviter: name, invites: stats.total };
         content = messages.joinInvited ? fillInviteText(messages.joinInvited, { ...base, inviter: name, invites: stats.total }) : invitedJoinMessage(memberId, name, stats.total);
     } else {
