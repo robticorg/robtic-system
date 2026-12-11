@@ -112,7 +112,7 @@ async function runControl(i: ButtonInteraction | StringSelectMenuInteraction, ac
         }
         case "lock": return toggle(i, ctx, "locked", ["<:padlock:1578748892571508776> Locked: only trusted people can join.", "<:padlock:1578748892571508776> انقفلت: بس الموثوقين يقدرون يدخلون."], ["<:padlockunlocked:1578748903275102351> Unlocked: anyone can join.", "<:padlockunlocked:1578748903275102351> انفتحت: أي أحد يقدر يدخل."]);
         case "hide": return toggle(i, ctx, "hidden", ["<:hide:1578748740997615748> Hidden: only trusted people can see it.", "<:hide:1578748740997615748> مخفية: بس الموثوقين يشوفونها."], ["<:view:1578749096066551858> Visible again.", "<:view:1578749096066551858> صارت ظاهرة."]);
-        case "chat": return toggle(i, ctx, "chatLocked", ["💭 Chat locked: only you and trusted people can write.", "💭 الشات انقفل: بس أنت والموثوقين تكتبون."], ["<:message:1578748878294089808> Chat open.", "<:message:1578748878294089808> الشات مفتوح."]);
+        case "chat": return toggle(i, ctx, "chatLocked", ["<:lock:1578748860254388305> Chat locked: only you and trusted people can write.", "<:lock:1578748860254388305> الشات انقفل: بس أنت والموثوقين تكتبون."], ["<:message:1578748878294089808> Chat open.", "<:message:1578748878294089808> الشات مفتوح."]);
         case "trust": return i.reply({ content: L("Who? Picking someone already trusted untrusts them.", "مين؟ إذا اخترت شخص موثوق ينشال من الموثوقين."), components: [pickRow("trust", L("Pick a member", "اختر عضو"))], flags: MessageFlags.Ephemeral });
         case "block": return i.reply({ content: L("Who? Picking someone already blocked unblocks them.", "مين؟ إذا اخترت شخص محظور ينفك حظره."), components: [pickRow("block", L("Pick a member", "اختر عضو"))], flags: MessageFlags.Ephemeral });
         case "invite": return i.reply({ components: [pickRow("invite", L("Who to invite", "مين تدعو"))], flags: MessageFlags.Ephemeral });
@@ -204,10 +204,10 @@ export const tvSetHandler: ComponentHandler<StringSelectMenuInteraction> = {
         const v = i.values[0]!;
         if (action === "bitrate") {
             await ctx.channel.setBitrate(Math.min(Number(v) * 1000, ctx.channel.guild.maximumBitrate), "Temp voice: bitrate set by its owner").catch(() => null);
-            return i.update({ content: L(`🎚️ Bitrate ${v} kbps.`, `🎚️ الجودة ${v} kbps.`), components: [] });
+            return i.update({ content: L(`<:setting:1578749030282821693> Bitrate ${v} kbps.`, `<:setting:1578749030282821693> الجودة ${v} kbps.`), components: [] });
         }
         await ctx.channel.setRTCRegion(v === "auto" ? null : v, "Temp voice: region set by its owner").catch(() => null);
-        return i.update({ content: L(`🌍 Region: ${REGIONS.find(([k]) => k === v)?.[1] ?? v}.`, `🌍 المنطقة: ${REGIONS.find(([k]) => k === v)?.[1] ?? v}.`), components: [] });
+        return i.update({ content: L(`<:location:1578748858266026025> Region: ${REGIONS.find(([k]) => k === v)?.[1] ?? v}.`, `<:location:1578748858266026025> المنطقة: ${REGIONS.find(([k]) => k === v)?.[1] ?? v}.`), components: [] });
     },
 };
 
@@ -259,7 +259,7 @@ export const tvPeopleHandler: ComponentHandler<StringSelectMenuInteraction> = {
         if (action === "kick") {
             await target.voice.disconnect("Temp voice: kicked by the owner").catch(() => null);
             tvLog(ctx.channel.guild, "tempvoice_kick", ctx.channel, ctx.member, { member: target.id });
-            return i.update({ content: L(`👢 Kicked <@${target.id}>.`, `👢 طردت <@${target.id}>.`), components: [], allowedMentions: { parse: [] } });
+            return i.update({ content: L(`<:userremove:1578741536047374497> Kicked <@${target.id}>.`, `<:userremove:1578741536047374497> طردت <@${target.id}>.`), components: [], allowedMentions: { parse: [] } });
         }
         await setOwner(ctx.channel, ctx.room, target, ctx.s, { kind: "transfer", by: ctx.member });
         return i.update({ content: L(`<:replay:1578748909465903195> The room is <@${target.id}>'s now.`, `<:replay:1578748909465903195> الغرفة صارت لـ <@${target.id}>.`), components: [], allowedMentions: { parse: [] } });

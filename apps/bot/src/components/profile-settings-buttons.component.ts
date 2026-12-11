@@ -29,7 +29,8 @@ export function buildProfileSettingsRow(userId: string, privateProfile: boolean)
             .setStyle(ButtonStyle.Secondary),
         new ButtonBuilder()
             .setCustomId(`profile_settings_privacy_${userId}`)
-            .setLabel(privateProfile ? L("🔒 Private Profile: On", "🔒 الخصوصية: شغالة") : L("🔓 Private Profile: Off", "🔓 الخصوصية: متوقفة"))
+            .setLabel(privateProfile ? L("Private Profile: On", "الخصوصية: شغالة") : L("Private Profile: Off", "الخصوصية: متوقفة"))
+            .setEmoji(privateProfile ? "<:lock:1578748860254388305>" : "<:padlockunlocked:1578748903275102351>")
             .setStyle(privateProfile ? ButtonStyle.Success : ButtonStyle.Secondary),
     );
 }

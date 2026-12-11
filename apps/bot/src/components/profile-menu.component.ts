@@ -95,7 +95,7 @@ export const profileMenuHandler: ComponentHandler<StringSelectMenuInteraction> =
                     { name: L("Best Streak", "أفضل ستريك"), value: `🏆 ${record.bestStreak}`, inline: true },
                     { name: L("Rank", "الترتيب"), value: rank > 0 ? `#${rank}` : unranked, inline: true },
                     { name: L("Best Rank", "أفضل ترتيب"), value: bestRank > 0 ? `#${bestRank}` : unranked, inline: true },
-                    { name: L("Next Claim", "الكلايم الجاي"), value: nextClaimMs > 0 ? `⏳ ${formatDuration(nextClaimMs)}` : L("✅ Available now!", "✅ متاح الحين!"), inline: true },
+                    { name: L("Next Claim", "الكلايم الجاي"), value: nextClaimMs > 0 ? `⏳ ${formatDuration(nextClaimMs)}` : L("<:success:1578749069147504650> Available now!", "<:success:1578749069147504650> متاح الحين!"), inline: true },
                     { name: L("Expires In", "ينتهي خلال"), value: expiresInMs !== null ? `💔 ${formatDuration(expiresInMs)}` : notAvailable, inline: true },
                 )
                 .setColor(COLORS.activity)

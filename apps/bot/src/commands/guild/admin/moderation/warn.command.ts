@@ -70,7 +70,7 @@ export async function executeWarn(
     const user = await client.users.fetch(targetId).catch(() => null);
     if (user) {
         const dmEmbed = new EmbedBuilder()
-            .setTitle(L("⚠️ You received a warning", "⚠️ وصلك تحذير"))
+            .setTitle(L("<:warning:1578749104303902810> You received a warning", "<:warning:1578749104303902810> وصلك تحذير"))
             .setColor(COLORS.warning)
             .setDescription(L(`You have been warned by the **Moderation Team**.\n\n**Reason:**\n${reason}\n\nIf you believe this was a mistake or would like more information, please contact the server staff.`, `تم تحذيرك من قبل **الستاف**.\n\n**السبب:**\n${reason}\n\nإذا تشوف إنه في خطأ أو تبي تفاصيل أكثر، تواصل مع ستاف السيرفر.`))
             .setFooter({ text: `#${warnNo}` })

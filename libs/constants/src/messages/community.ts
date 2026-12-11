@@ -2,8 +2,8 @@ import { bilingual } from "@utils/lang-context";
 
 /** Embed titles/descriptions for the community bot's activity, support, and decay logs. */
 export const COMMUNITY_MESSAGES = bilingual({
-    levelUpTitle: "⬆️ Level up!",
-    xpGainedTitle: "✨ XP gained",
+    levelUpTitle: "<:upload:1578749082254446652> Level up!",
+    xpGainedTitle: "<:new:1578748885981995090> XP gained",
     levelUpDescription: (username: string, level: number) => `**${username}** reached level **${level}**!`,
 
     supportPointsTitle: "🎫 Support points",
@@ -51,8 +51,8 @@ export const COMMUNITY_MESSAGES = bilingual({
         takeoverDetails: (previousStaff: string) => `Previous staff: <@${previousStaff}> (inactive over 10 min, -1 point)`,
     },
 }, {
-    levelUpTitle: "⬆️ ترقية مستوى!",
-    xpGainedTitle: "✨ خبرة جديدة",
+    levelUpTitle: "<:upload:1578749082254446652> ترقية مستوى!",
+    xpGainedTitle: "<:new:1578748885981995090> خبرة جديدة",
     levelUpDescription: (username: string, level: number) => `**${username}** وصل للمستوى **${level}**!`,
 
     supportPointsTitle: "🎫 نقاط الدعم",

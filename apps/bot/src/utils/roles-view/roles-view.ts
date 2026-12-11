@@ -16,16 +16,26 @@ export const ROLE_KINDS: readonly RoleKind[] = ["owner", "high", "staff", "ship"
 
 const KIND_LABEL: Record<RoleKind, readonly [string, string]> = {
     owner: ["👑 Owner", "👑 مالك"],
-    high: ["⭐ High staff", "⭐ إدارة عليا"],
-    staff: ["🛡️ Staff", "🛡️ إدارة"],
+    high: ["<:star:1578749064378458142> High staff", "<:star:1578749064378458142> إدارة عليا"],
+    staff: ["<:shield:1578749034636648590> Staff", "<:shield:1578749034636648590> إدارة"],
     ship: ["🚢 Ship", "🚢 شيب"],
     bot: ["🤖 Bot", "🤖 بوت"],
     booster: ["💎 Booster", "💎 بوستر"],
-    member: ["👤 Member", "👤 عضو"],
+    member: ["<:user:1578741538035339264> Member", "<:user:1578741538035339264> عضو"],
 };
 
 /** "⭐ High staff", in the server's language. */
 export const kindLabel = (kind: RoleKind) => L(...KIND_LABEL[kind]);
+
+/**
+ * The same, split for a select option: a custom `<:name:id>` emoji can't be drawn inside label text, only in the
+ * option's emoji slot.
+ */
+export function kindOption(kind: RoleKind): { label: string; emoji: string } {
+    const full = kindLabel(kind);
+    const space = full.indexOf(" ");
+    return { emoji: full.slice(0, space), label: full.slice(space + 1) };
+}
 
 export interface RoleRow {
     id: string;

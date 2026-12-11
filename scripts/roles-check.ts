@@ -28,7 +28,7 @@ const row = (over: Partial<RoleRow>): RoleRow => ({ id: "1", name: "Role", posit
 // Block format (Wolf Manager's): name, ID, then mention • members • type and level for staff.
 {
     const staff = roleBlock(row({ id: "42", name: "Mod", kind: "high", order: 5, members: 12 }));
-    check("staff block has its type and level", staff === "**Mod**\nID: `42`\n<@&42> • 12 members • ⭐ High staff #5", JSON.stringify(staff));
+    check("staff block has its type and level", staff === "**Mod**\nID: `42`\n<@&42> • 12 members • <:star:1578749064378458142> High staff #5", JSON.stringify(staff));
     const plain = roleBlock(row({ id: "7", name: "Fan", kind: "member", members: 1 }));
     check("a plain role has no type", plain === "**Fan**\nID: `7`\n<@&7> • 1 member", JSON.stringify(plain));
     check("markdown in a name is escaped", roleBlock(row({ name: "*Bold*" })).startsWith("**\\*Bold\\***"));

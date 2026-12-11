@@ -25,7 +25,7 @@ import {
     classifyRole,
     clampPage,
     describeFilter,
-    kindLabel,
+    kindOption,
     pageCount,
     pageRows,
     roleBlock,
@@ -190,9 +190,9 @@ export function buildRolesSearchModal(session: RolesSession): ModalBuilder {
 /** The filter form. Every field is optional; it opens filled with the current filter. */
 export function buildRolesFilterModal(session: RolesSession): ModalBuilder {
     const { filter } = session;
-    const kindOptions: Array<{ label: string; value: RoleKind | "anyStaff" }> = [
+    const kindOptions: Array<{ label: string; value: RoleKind | "anyStaff"; emoji?: string }> = [
         { label: L("Any staff", "كل الإدارة"), value: "anyStaff" },
-        ...ROLE_KINDS.map(value => ({ label: kindLabel(value), value })),
+        ...ROLE_KINDS.map(value => ({ ...kindOption(value), value })),
     ];
     const text = (id: string, label: string, value: number | undefined, placeholder: string) => new LabelBuilder()
         .setLabel(label)

@@ -28,7 +28,7 @@ const profileDisplayNameModalHandler: ComponentHandler<ModalSubmitInteraction> =
         await member?.setNickname(name.slice(0, 32)).catch(() => null);
 
         await interaction.editReply({
-            embeds: [new EmbedBuilder().setDescription(L(`✅ Display name updated to **${name}**.`, `✅ تم تحديث اسمك المعروض إلى **${name}**.`)).setColor(COLORS.success)],
+            embeds: [new EmbedBuilder().setDescription(L(`<:success:1578749069147504650> Display name updated to **${name}**.`, `<:success:1578749069147504650> تم تحديث اسمك المعروض إلى **${name}**.`)).setColor(COLORS.success)],
         });
     },
 };
