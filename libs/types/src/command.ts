@@ -24,7 +24,12 @@ export interface CommandConfig {
     scope?: CommandScope;
     /** Only meaningful for `guild` scope. Omitted means `general`, which gates nothing. */
     access?: GuildAccessLevel;
-    requiredPermission?: number;
+    /**
+     * The Discord permission a member needs to run this (e.g. `PermissionFlagsBits.BanMembers`), checked by the bot.
+     * Deliberately not `setDefaultMemberPermissions`: that hides the command in Discord, so a role allowed for it on
+     * the dashboard could not even see it. Operators and dashboard roles are let in without it.
+     */
+    permission?: bigint;
     cooldown?: number;
     /** Grouping label shown in the `!help` category dropdown (e.g. "Streak", "Moderation"). Uncategorized commands fall under "General". */
     category?: string;

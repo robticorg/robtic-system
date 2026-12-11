@@ -27,7 +27,6 @@ export { PeriodicStat, type IPeriodicStat, type PeriodicStatMetric } from "./Per
 export { VoiceSession, type IVoiceSession } from "./VoiceSession";
 export { VoiceStat, type IVoiceStat } from "./VoiceStat";
 export { VoiceSettings, type IVoiceSettings } from "./VoiceSettings";
-export { StaffTier, type IStaffTier } from "./StaffTier";
 export { PunishConfig, type IPunishConfig } from "./PunishConfig";
 export { CommandAccess, type ICommandAccess } from "./CommandAccess";
 export { GuildFeature, type IGuildFeature } from "./GuildFeature";

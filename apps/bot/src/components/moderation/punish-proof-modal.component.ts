@@ -4,7 +4,7 @@ import { COLORS } from "@constants";
 import { PunishRequestRepository, ReasonRepository } from "@database/repositories";
 import { L, errorText, runWithLang } from "@utils";
 import { getGuildLang } from "@bot/utils/lang";
-import { getMemberLevel } from "@bot/utils/access";
+import { isSeniorModerator } from "@bot/utils/access";
 import { postProof, requestApproval, getOptionalUploadedFileUrl, getOptionalText } from "../../utils/moderation/punish-flow";
 import { applyPunishment, type PunishmentToApply } from "@bot/utils/moderation/punish-flow/apply-request";
 
@@ -39,7 +39,7 @@ export default {
                 await postProof(client, guild.id, { type: p.type, targetId: p.targetId, moderatorId: p.moderatorId, note: getOptionalText(interaction.fields, "note"), attachmentUrl: proofUrl });
             }
 
-            if ((await getMemberLevel(modMember)).score <= 20) {
+            if (!(await isSeniorModerator(modMember))) {
                 const reasonDoc = await ReasonRepository.findByKey(p.reasonKey, guild.id);
                 const sent = await requestApproval({
                     guildId: guild.id, client, type: p.type, targetId: p.targetId, reasonKey: p.reasonKey, reasonLabel: reasonDoc?.label ?? p.reasonKey,

@@ -6,6 +6,7 @@ import {
     MessageFlags,
     type GuildMember,
     type TextChannel,
+    PermissionFlagsBits,
 } from "discord.js";
 import type { BotClient } from "@core/bot-client";
 import { COLORS, MEMBER_PUNISHMENTS } from "@constants";
@@ -122,7 +123,7 @@ export default {
                 .addUserOption(opt => opt.setName("target").setDescription("The user to check").setRequired(true))
         ),
 
-    requiredPermission: 20,
+    permission: PermissionFlagsBits.ModerateMembers,
 
     async run(interaction: ChatInputCommandInteraction, client: BotClient) {
         const guild = interaction.guild;

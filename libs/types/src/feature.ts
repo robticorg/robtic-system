@@ -52,7 +52,8 @@ export interface FeatureCommand {
     access?: GuildAccessLevel;
     category?: string;
     cooldown?: number;
-    requiredPermission?: number;
+    /** The Discord permission needed to run it, as on CommandConfig. */
+    permission?: bigint;
     modalOnly?: boolean;
     /** Mutually exclusive with subcommands/groups, exactly as Discord requires. */
     options?: readonly FeatureOption[];

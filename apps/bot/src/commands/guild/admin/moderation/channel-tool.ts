@@ -7,7 +7,7 @@ import {
     type GuildTextBasedChannel,
 } from "discord.js";
 import { ChatUtils } from "@bot/utils/moderation/chat";
-import { STAFF_TIER_THRESHOLDS, CHAT_MESSAGES } from "@constants";
+import { CHAT_MESSAGES } from "@constants";
 
 export type ChannelToolName = keyof typeof ChatUtils;
 
@@ -16,11 +16,15 @@ export type ChannelToolName = keyof typeof ChatUtils;
  * subcommands of /chat; each is now a command so it can be granted, turned off and given shortcuts on its own. The
  * work itself is ChatUtils, the same code their shortcuts (`l`, `c 10`…) run.
  */
+/** The Discord permission a channel tool (and its shortcut) needs: Manage Messages for clear, Manage Channels for the rest. */
+export function channelToolPermission(name: ChannelToolName): bigint {
+    return name === "clear" ? PermissionFlagsBits.ManageMessages : PermissionFlagsBits.ManageChannels;
+}
+
 export function channelTool(name: ChannelToolName, description: string, extra?: (b: SlashCommandBuilder) => void) {
     const data = new SlashCommandBuilder()
         .setName(name)
-        .setDescription(description)
-        .setDefaultMemberPermissions(name === "clear" ? PermissionFlagsBits.ManageMessages : PermissionFlagsBits.ManageChannels);
+        .setDescription(description);
     extra?.(data);
     data.addChannelOption(opt =>
         opt.setName("channel")
@@ -32,7 +36,7 @@ export function channelTool(name: ChannelToolName, description: string, extra?: 
         scope: "guild",
         category: "Moderation",
         data,
-        requiredPermission: STAFF_TIER_THRESHOLDS.staff,
+        permission: channelToolPermission(name),
 
         async run(interaction: ChatInputCommandInteraction) {
             if (!interaction.guild || !interaction.channel) {

@@ -24,7 +24,6 @@ export * from "./PeriodicStatRepository";
 export * from "./VoiceRepository";
 export * from "./VoiceSettingsRepository";
 export * from "./UserRepository";
-export * from "./StaffTierRepository";
 export * from "./PunishConfigRepository";
 export * from "./TempVoiceRepository";
 export * from "./CommandAccessRepository";

@@ -6,7 +6,7 @@ const cache = new Map<string, { overrides: Map<string, boolean>; expiresAt: numb
 /**
  * Per-guild feature toggles.
  *
- * Cached with the same short TTL as StaffTierRepository, and for a stronger reason: the activation
+ * Cached with a short TTL: the activation
  * gate runs on every command *and* inside every message-driven feature listener, so an uncached
  * read here would add a Mongo round-trip per message across streak, combo, xp and message-stats.
  */

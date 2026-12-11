@@ -10,7 +10,7 @@ import {
 } from "discord.js";
 import { COLORS } from "@constants";
 import { PunishmentRepository, NoteRepository, ActivityRepository, ComboUserStatsRepository, UserRepository } from "@database/repositories";
-import { getMemberLevel, isStaff } from "@bot/utils/access";
+import { isSeniorModerator } from "@bot/utils/access";
 import { levelProgress } from "@core/xp";
 import { getStreakSummary } from "@core/streak";
 import { getUserHighestCombo } from "@core/combo";
@@ -40,7 +40,7 @@ export default {
         const currentUser = interaction.guild?.members.cache.get(interaction.user.id) ?? await interaction.guild?.members.fetch(interaction.user.id).catch(() => null);
         const isSelf = target.id === interaction.user.id;
 
-        if(target !== interaction.user && member && await isStaff(member as GuildMember) && !(currentUser && await isStaff(currentUser as GuildMember))) return await interaction.editReply({ content: L("You can't view another staff member's profile.", "ما تقدر تشوف بروفايل إداري ثاني.") });
+        if(target !== interaction.user && member && await isSeniorModerator(member as GuildMember) && !(currentUser && await isSeniorModerator(currentUser as GuildMember))) return await interaction.editReply({ content: L("You can't view another staff member's profile.", "ما تقدر تشوف بروفايل إداري ثاني.") });
 
         const isPrivate = !isSelf && await UserRepository.getPrivateProfile(target.id);
 
@@ -50,7 +50,6 @@ export default {
         const activePunishments = allPunishments.filter(p => p.active && !p.appealed);
         const notes = !isPrivate ? await NoteRepository.findByUser(guildId, target.id, isBrandedGuild(guildId)) : [];
 
-        const staffLevel = member && !isPrivate ? await getMemberLevel(member) : null;
         const roles = member?.roles.cache
             .filter(r => r.id !== guildId)
             .sort((a, b) => b.position - a.position)
@@ -110,7 +109,6 @@ export default {
                 { name: L("User", "اليوزر"), value: `<@${target.id}>`, inline: true },
                 { name: L("Account Created", "تاريخ إنشاء الحساب"), value: `<t:${Math.floor(target.createdTimestamp / 1000)}:R>`, inline: true },
                 ...(member ? [{ name: L("Joined Server", "تاريخ الانضمام للسيرفر"), value: member.joinedAt ? `<t:${Math.floor(member.joinedAt.getTime() / 1000)}:R>` : L("Unknown", "غير معروف"), inline: true }] : []),
-                ...(staffLevel && staffLevel.level !== "Member" ? [{ name: L("Staff Level", "رتبة الستاف"), value: `${staffLevel.level} (${staffLevel.score})`, inline: true }] : []),
                 {
                     name: L("XP Levels", "مستويات الخبرة"),
                     value: `${levelLine(n => L(`💬 Message level **${n}**`, `💬 مستوى الرسائل **${n}**`), messageLevel)}\n${levelLine(n => L(`🎙️ Voice level **${n}**`, `🎙️ مستوى الصوت **${n}**`), voiceLevel)}`,

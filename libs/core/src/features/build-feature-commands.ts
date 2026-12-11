@@ -41,7 +41,7 @@ export function buildFeatureCommands(manifest: FeatureManifest, runners: Feature
             access: command.access,
             category: command.category,
             cooldown: command.cooldown,
-            requiredPermission: command.requiredPermission,
+            permission: command.permission,
             modalOnly: command.modalOnly,
             run: (interaction, client) => run(interaction as CommandInteractionLike, client),
             ...(autocomplete ? { autocomplete } : {}),

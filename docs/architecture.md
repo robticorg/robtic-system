@@ -99,13 +99,11 @@ Guild-level copies left from earlier per-server registration are cleared on ever
 `access` values `general` and `games` gate nothing; only `admin` does, adding server Administrators
 and `ServerConfig.botAdminRoles` as a way in and refusing everyone else.
 
-**A command declares one access mechanism, not several.** `access: "admin"` and
-`requiredPermission` both restrict, but they answer to different populations — Discord
-administrators versus a guild's StaffTier ladder — and the chain applies them in sequence, so a
-command carrying both demands *both*. A moderator on tier score 60 would pass `requiredPermission:
-60` and then be refused for not being an Administrator. Most staff commands therefore sit in
-`guild/admin/` with only their existing `requiredPermission`, `setDefaultMemberPermissions` or
-inline guard; the folder records who a command is *for*, the metadata records how that is enforced.
+**A command declares one access mechanism, not several.** `access: "admin"` and `permission` both
+restrict, and the chain applies them in sequence, so a command carrying both demands *both*.
+Moderation commands carry only `permission` (the Discord permission, e.g. `BanMembers`), checked by
+the bot. They do **not** use `setDefaultMemberPermissions`: that hides the command in Discord, so a
+role allowed for it on the dashboard could not even see it.
 
 ### Module resolution
 
@@ -141,23 +139,29 @@ The chain in `apps/bot/src/utils/interaction/check-permissions.ts`, in precedenc
 1. `SUPER_ADMIN_ID` — the bot owner, read from the `BOT_OWNER_ID` environment variable. The one
    identity that bypasses everything. Unset means nobody holds it, which is a safe default.
 2. **`scope: "admin"` — a hard gate.** Super users only; nothing below may grant it. Placed here,
-   above the whitelist short-circuit, so `isGuildOperator`, a `/command-access` grant and a
-   lead-tier score all fail to open it. Above the guild-only branch too, so a super user can run
+   above the whitelist short-circuit, so neither `isGuildOperator` nor a `/command-access` grant
+   opens it. Above the guild-only branch too, so a super user can run
    these in DMs and everyone else is told the real reason.
 3. `SuperUser` whitelist — cross-guild, managed by `/whitelist`, cached in memory.
 4. `isGuildOperator(member)` — the server's own operator: guild owner, Discord Administrator, or a
    whitelisted super user. **Synchronous**, and must stay that way: every caller is sync and several
    sit in hot moderation paths.
-5. `CommandAccess` — per-guild, per-command role and tier grants (`/command-access`).
-6. `StaffTier` — per-guild role→score bindings; a score of `lead` or above passes everything, and
-   `requiredPermission` on a command is compared against it.
+5. `CommandAccess` — per-guild, per-command roles set on the dashboard.
+6. `permission` — the Discord permission the command declares; a member who holds it may run it.
 7. **`access: "admin"` — a final refusal.** Everything above is a grant, so reaching here means
    none matched; under `access: "admin"` that becomes a denial rather than the permissive
    fallthrough an untagged command gets. In practice it only adds `ServerConfig.botAdminRoles`,
    since step 4 already admitted Administrators.
 
-There are no departments. Staff structure is a flat per-guild score ladder, because a fixed
-department taxonomy cannot describe every server the bot runs in.
+There are no staff tiers or departments: who may run a command is Discord permissions plus the
+roles each server allows on the dashboard.
+
+**Running a command is not acting on someone.** Every moderation action (ban, kick, mute, jail,
+warn, role removal, approving a request) also needs the moderator's highest role to be strictly
+above the target's (`canActOn`), and a role can only be given or taken if it sits below the
+moderator's highest role (`checkRoleAssignable`). Nobody skips this — not Administrators, dashboard
+roles or super users — except the server owner. A ban on a user who is not in the server has no
+roles to compare, so only the command permission applies.
 
 ## Known single-guild coupling
 
