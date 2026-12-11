@@ -1,174 +1,50 @@
-import { isBrandedGuild } from "@core/assets";
-import {
-    StringSelectMenuInteraction,
-    EmbedBuilder,
-    MessageFlags,
-} from "discord.js";
+import { StringSelectMenuInteraction, MessageFlags, type GuildMember } from "discord.js";
 import type { BotClient } from "@core/bot-client";
-import { COLORS, INTERACTION_MESSAGES } from "@constants";
-import { PunishmentRepository, NoteRepository, ActivityRepository, ActivityLogRepository, UserRepository } from "@database/repositories";
+import { UserRepository } from "@database/repositories";
 import type { ComponentHandler } from "@typings/command";
-import { levelProgress } from "@core/xp";
-import { getStreakSummary } from "@core/streak";
-import { getProfileTab } from "@core/profile";
-import { isFeatureEnabled } from "@core/features";
+import { canSeeStaffViews, profileMenu, renderProfileView, type ProfileView } from "@bot/utils/profile/profile-view";
 import { buildProfileSettingsRow, buildSettingsEmbed } from "./profile-settings-buttons.component";
-import { L, formatDuration } from "@utils";
-import { getUserLang } from "@bot/utils/lang";
-import type { GuildMember } from "discord.js";
-import { BRANCH_EMOJIS as emoji } from "@config";
+import { L } from "@utils";
 
+/**
+ * The /profile menu: swaps the card for another view in the same message. Staff view and History are checked again
+ * here (a menu can be replayed), and Settings is the profile's owner only.
+ */
 export const profileMenuHandler: ComponentHandler<StringSelectMenuInteraction> = {
     customId: /^profile_menu_\d+$/,
 
     async run(interaction: StringSelectMenuInteraction, client: BotClient) {
-        const targetId = interaction.customId.split("_")[2];
-        const selected = interaction.values[0];
-        const guildId = interaction.guildId!;
+        const targetId = interaction.customId.replace("profile_menu_", "");
+        const selected = interaction.values[0] as ProfileView;
+        const guild = interaction.guild!;
+        const isSelf = interaction.user.id === targetId;
+        const staff = await canSeeStaffViews(interaction.member as GuildMember | null);
 
         if (selected === "settings") {
-            if (interaction.user.id !== targetId) {
+            if (!isSelf) {
                 await interaction.deferUpdate();
                 return;
             }
             const privateProfile = await UserRepository.getPrivateProfile(targetId);
-            const embed = await buildSettingsEmbed(interaction.user);
-
-            await interaction.update({ embeds: [embed], components: [buildProfileSettingsRow(targetId, privateProfile)] });
-            return;
-        }
-
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
-        const user = await client.users.fetch(targetId).catch(() => null);
-        const putUser = interaction.user.id === targetId && "— " + user?.username || "";
-        const member = interaction.member as GuildMember | null;
-        const lang = await getUserLang(member);
-
-        if (selected === "activity") {
-            const record = await ActivityRepository.findOrCreate(targetId, guildId, "unknown");
-            const message = levelProgress(record.messageXP ?? 0);
-            const voice = levelProgress(record.voiceXP ?? 0);
-            const rank = await ActivityRepository.getRank(targetId, guildId);
-            const bar = (p: ReturnType<typeof levelProgress>) =>
-                `${"█".repeat(Math.round((p.progress / p.needed) * 10))}${"░".repeat(10 - Math.round((p.progress / p.needed) * 10))} \`${p.progress}/${p.needed}\``;
-            const logs = await ActivityLogRepository.getByUser(targetId, guildId, 10);
-
-            const recentLines = logs.length > 0
-                ? logs.map(l => `\`${l.type}\` **${l.amount >= 0 ? "+" : ""}${l.amount}** ${l.details ? `— ${l.details}` : ""} <t:${Math.floor(l.createdAt.getTime() / 1000)}:R>`).join("\n")
-                : L("No recent activity.", "ما في نشاط حديث.");
-
-            const since = (at: Date | undefined) => (at ? `<t:${Math.floor(at.getTime() / 1000)}:R>` : "never");
-            const decayStatus = record.decay.enabled
-                ? `Active — <:message:1578748878294089808> last message ${since(record.decay.messageActiveAt ?? record.decay.lastActiveAt)} · 🎙️ last voice ${since(record.decay.voiceActiveAt ?? record.decay.lastActiveAt)}`
-                : "Disabled";
-
-            const embed = new EmbedBuilder()
-                .setTitle(L(`${emoji.status} Activity ${putUser}`, `${emoji.status} النشاط ${putUser}`))
-                .addFields(
-                    { name: L("<:message:1578748878294089808> Message level", "<:message:1578748878294089808> مستوى الرسائل"), value: `**${message.level}** · ${record.messageXP ?? 0} XP\n${bar(message)}`, inline: true },
-                    { name: L("🎙️ Voice level", "🎙️ مستوى الصوت"), value: `**${voice.level}** · ${record.voiceXP ?? 0} XP\n${bar(voice)}`, inline: true },
-                    { name: L("Total XP", "مجموع الخبرة"), value: L(`${record.totalXP} · Rank #${rank}`, `${record.totalXP} · الترتيب #${rank}`), inline: true },
-                    { name: "Messages", value: `${record.messageCount}`, inline: true },
-                    { name: L("Real messages", "الرسائل الحقيقية"), value: `${record.realMessageCount}`, inline: true },
-                    { name: "Decay", value: decayStatus, inline: false },
-                    { name: L("Recent activity", "النشاط الأخير"), value: recentLines.slice(0, 1024) },
-                )
-                .setColor(COLORS.default)
-                .setTimestamp();
-
-            await interaction.editReply({ embeds: [embed] });
-            return;
-        }
-
-        if (selected === "streak") {
-            const summary = await getStreakSummary(targetId, guildId, user?.username ?? "unknown");
-            const { record, rank, bestRank, expiresInMs, nextClaimMs } = summary;
-
-            const unranked = L("Unranked", "بدون ترتيب");
-            const notAvailable = L("N/A", "غير متاح");
-
-            const embed = new EmbedBuilder()
-                .setTitle(`🔥 ${L("Streak", "الستريك")} ${putUser}`)
-                .addFields(
-                    { name: L("Current Streak", "الستريك الحالي"), value: `🔥 ${record.currentStreak}`, inline: true },
-                    { name: L("Best Streak", "أفضل ستريك"), value: `🏆 ${record.bestStreak}`, inline: true },
-                    { name: L("Rank", "الترتيب"), value: rank > 0 ? `#${rank}` : unranked, inline: true },
-                    { name: L("Best Rank", "أفضل ترتيب"), value: bestRank > 0 ? `#${bestRank}` : unranked, inline: true },
-                    { name: L("Next Claim", "الكلايم الجاي"), value: nextClaimMs > 0 ? `⏳ ${formatDuration(nextClaimMs)}` : L("<:success:1578749069147504650> Available now!", "<:success:1578749069147504650> متاح الحين!"), inline: true },
-                    { name: L("Expires In", "ينتهي خلال"), value: expiresInMs !== null ? `💔 ${formatDuration(expiresInMs)}` : notAvailable, inline: true },
-                )
-                .setColor(COLORS.activity)
-                .setTimestamp();
-
-            await interaction.editReply({ embeds: [embed] });
-            return;
-        }
-
-        const tab = getProfileTab(selected);
-        if (tab) {
-            if (!(await isFeatureEnabled(interaction.guildId!, tab.feature))) {
-                await interaction.editReply({ content: INTERACTION_MESSAGES.profileTabDisabled });
-                return;
-            }
-
-            const target = user ?? { id: targetId, username: "unknown", displayAvatarURL: () => "" };
-            const embed = await tab.render(interaction.guild!, {
-                id: targetId,
-                username: target.username,
-                avatarUrl: user?.displayAvatarURL({ size: 256 }) ?? "",
-            }, lang);
-
-            await interaction.editReply({ embeds: [embed] });
-            return;
-        }
-
-        if (selected === "notes") {
-            const notes = await NoteRepository.findByUser(guildId, targetId, isBrandedGuild(guildId));
-
-            if (!notes.length) {
-                await interaction.editReply({ embeds: [new EmbedBuilder().setDescription(L(`No notes found for <@${targetId}>.`, `ما في ملاحظات على <@${targetId}>.`)).setColor(COLORS.info)] });
-                return;
-            }
-
-            const lines = notes.slice(0, 15).map((n, i) =>
-                L(`**${i + 1}.** ${n.content}\n> By <@${n.createdBy}> — <t:${Math.floor(n.createdAt.getTime() / 1000)}:R>`, `**${i + 1}.** ${n.content}\n> بواسطة <@${n.createdBy}> — <t:${Math.floor(n.createdAt.getTime() / 1000)}:R>`)
-            );
-
-            const embed = new EmbedBuilder()
-                .setTitle(L(`${emoji.info} Notes ${putUser}`, `${emoji.info} الملاحظات ${putUser}`))
-                .setDescription(lines.join("\n\n"))
-                .setColor(COLORS.info)
-                .setFooter({ text: L(`Total: ${notes.length} note(s)`, `المجموع: ${notes.length} ملاحظة`) })
-                .setTimestamp();
-
-            await interaction.editReply({ embeds: [embed] });
-            return;
-        }
-
-        if (selected === "history") {
-            const all = await PunishmentRepository.findByUser(targetId, guildId);
-            const level = await PunishmentRepository.getPunishmentLevel(guildId, targetId);
-
-            if (!all.length) {
-                await interaction.editReply({ embeds: [new EmbedBuilder().setDescription(L(`No punishment history for <@${targetId}>.`, `ما في سجل عقوبات لـ <@${targetId}>.`)).setColor(COLORS.info)] });
-                return;
-            }
-
-            const lines = all.slice(0, 20).map((p, i) => {
-                const status = p.appealed ? L("~~Appealed~~", "~~مستأنف~~") : p.active ? L("🔴 Active", "🔴 فعال") : L("⚪ Ended", "⚪ منتهي");
-                const typeIcon = p.type === "warn" ? "<:warning:1578749104303902810>" : p.type === "mute" ? "🔇" : "<:block:1578748683791503390>";
-                return `**${i + 1}.** ${typeIcon} \`${p.caseId}\` [${p.type.toUpperCase()}] — ${status}\n> ${p.reason} — <t:${Math.floor(p.createdAt.getTime() / 1000)}:R>`;
+            await interaction.update({
+                embeds: [await buildSettingsEmbed(interaction.user)],
+                files: [],
+                attachments: [],
+                components: [buildProfileSettingsRow(targetId, privateProfile)],
             });
-
-            const embed = new EmbedBuilder()
-                .setTitle(L(`${emoji.note} Punishment history ${putUser}`, `${emoji.note} سجل العقوبات ${putUser}`))
-                .setDescription(lines.join("\n\n"))
-                .setColor(COLORS.moderation)
-                .setFooter({ text: L(`Punishment level ${level}/100 · ${all.length} record(s)`, `مستوى العقوبة ${level}/100 · ${all.length} سجل`) })
-                .setTimestamp();
-
-            await interaction.editReply({ embeds: [embed] });
+            return;
         }
+        if ((selected === "staff" || selected === "history") && !staff) {
+            await interaction.reply({ content: L("Only staff can see that.", "هذا للإدارة بس."), flags: MessageFlags.Ephemeral });
+            return;
+        }
+
+        await interaction.deferUpdate();
+        const target = await client.users.fetch(targetId).catch(() => null);
+        if (!target) return;
+        const view = selected === "staff" || selected === "history" ? selected : "profile";
+        const card = await renderProfileView(client, guild, target, interaction.user, view);
+        const menu = profileMenu(targetId, view, { isSelf, staff });
+        await interaction.editReply({ embeds: [], files: [card], attachments: [], components: menu ? [menu] : [] });
     },
 };
