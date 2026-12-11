@@ -1,4 +1,4 @@
-import { ContextMenuCommandBuilder, ApplicationCommandType, UserContextMenuCommandInteraction } from "discord.js";
+import { ContextMenuCommandBuilder, ApplicationCommandType, UserContextMenuCommandInteraction, PermissionFlagsBits } from "discord.js";
 import { openPunishForm } from "@bot/utils/moderation/punish-flow/punish-form";
 
 /**
@@ -12,7 +12,7 @@ export default {
         .setName("Jail User")
         .setType(ApplicationCommandType.User),
 
-    requiredPermission: 60,
+    permission: PermissionFlagsBits.ModerateMembers,
 
     async run(interaction: UserContextMenuCommandInteraction) {
         await openPunishForm(interaction, "ban");

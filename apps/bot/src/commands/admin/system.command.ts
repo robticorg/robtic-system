@@ -16,7 +16,6 @@ export default {
         .addSubcommand((sub) =>
             sub.setName("reload").setDescription("Reload commands and components from disk")
         ),
-    requiredPermission: 100,
     cooldown: 10,
     async run(interaction: ChatInputCommandInteraction) {
         await systemReload(interaction, ClientManager.getInstance());

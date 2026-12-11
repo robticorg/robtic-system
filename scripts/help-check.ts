@@ -68,11 +68,11 @@ const context: HelpContext = {
     canRun: () => true,
 };
 
-/** A member with no roles and no staff tier — what most of a server sees. */
+/** A member with no roles and no Discord moderation permissions — what most of a server sees. */
 const memberContext: HelpContext = {
     ...context,
     isSuperUser: false,
-    canRun: command => !command.requiredPermission && command.access !== "admin" && command.scope !== "admin",
+    canRun: command => !command.permission && command.access !== "admin" && command.scope !== "admin",
 };
 
 /** What Discord counts: title, description, footer, and every field name and value. */
@@ -187,7 +187,7 @@ check("the text view lists concrete usage", clearText.includes("- `c 10 #channel
 
 // /clear: a moderation command (the old /chat was split into /clear, /lock, /slowmode…).
 const clearCmd = commands.get("clear")!;
-check("a moderation command is gated", Boolean(clearCmd.requiredPermission));
+check("a moderation command is gated", Boolean(clearCmd.permission));
 check("a member does not see it in help", !memberContext.canRun(clearCmd));
 check("a member sees general commands", memberContext.canRun(commands.get("help")!));
 

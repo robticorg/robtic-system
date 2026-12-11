@@ -1,4 +1,3 @@
-import { STAFF_TIER_THRESHOLDS } from "@constants";
 import { channelTool } from "./channel-tool";
 
 export default {
@@ -8,5 +7,4 @@ export default {
                 .setDescription("5s, 1m, 2h, or 0 to turn it off")
                 .setRequired(true));
     }),
-    requiredPermission: STAFF_TIER_THRESHOLDS.staff,
 };

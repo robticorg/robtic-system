@@ -5,7 +5,7 @@
  * 1. Every moderation command declares a bot-side permission gate. `setDefaultMemberPermissions`
  *    is not one: Discord applies it to the slash entry point only, so a command relying on it was
  *    wide open from `!chat clear` — checkPermissions ends in a permissive fallthrough for a command
- *    that declares neither `requiredPermission` nor `access: "admin"`.
+ *    that declares neither `permission` nor `access: "admin"`.
  *
  * 2. A channel-utility shortcut only fires on arguments it can actually use. A one-letter trigger
  *    matches on a word boundary, so `l` claims every message starting "l ", and these utilities used
@@ -38,7 +38,8 @@ function walk(dir: string, suffix: string, found: string[] = []): string[] {
     return found;
 }
 
-const GATE = /requiredPermission:|access:\s*["']admin["']|scope:\s*["']admin["']/;
+// channelTool() sets `permission` for the channel tools (lock, clear…).
+const GATE = /permission:|channelTool\(|access:\s*["']admin["']|scope:\s*["']admin["']/;
 
 console.log("Moderation command gates:\n");
 for (const file of walk(MOD_DIR, ".command.ts")) {

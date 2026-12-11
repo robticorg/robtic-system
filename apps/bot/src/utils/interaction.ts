@@ -5,7 +5,7 @@ import { startCooldown, errorText, clearCooldown, L } from "@utils";
 import { isFeatureEnabled } from "@core/features";
 import { getFeatureManifest } from "@core/features/feature-registry";
 import { SuperUserRepository } from "@database/repositories";
-import { commandGate, getMemberLevel, hasCommandAccessGrant, hasGuildBotAdmin, isGuildOperator } from "@bot/utils/access";
+import { commandGate, hasCommandAccessGrant, hasCommandPermission, hasGuildBotAdmin, isGuildOperator } from "@bot/utils/access";
 import type { BotClient } from "@core/bot-client";
 import { BotError, handleError, classifyError } from "@core/handlers";
 
@@ -117,7 +117,7 @@ export const checkPermissions = async (
         superUser,
         operator: member ? isGuildOperator(member) : false,
         granted,
-        score: member ? (await getMemberLevel(member)).score : 0,
+        hasPermission: hasCommandPermission(member, command),
     });
     if (gate === "ok") return true;
     if (gate === "superUserOnly") return deny(INTERACTION_MESSAGES.superUserOnly);
