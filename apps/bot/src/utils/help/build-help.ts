@@ -212,6 +212,7 @@ export function buildCategoryRow(
             {
                 label: HELP.overviewSelectLabel,
                 value: HELP.overviewSelectValue,
+                emoji: "<:home:1578748744483086416>",
                 default: selected === HELP.overviewSelectValue || selected === undefined,
             },
             ...categories.slice(0, 24).map(category => ({

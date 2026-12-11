@@ -11,7 +11,7 @@ export const AI_FAQ_URL = "https://robtic.org/support";
 export const aiLeftId = (mode: AiMode, guildId: string) => `ai_left_${mode}_${guildId}`;
 
 export function thinkingPayload(): MessageReplyOptions {
-    return { content: L("🤔 Thinking…", "🤔 يفكّر…"), allowedMentions: { parse: [], repliedUser: false } };
+    return { content: L("<:help:1578748739151994951> Thinking…", "<:help:1578748739151994951> يفكّر…"), allowedMentions: { parse: [], repliedUser: false } };
 }
 
 const robticHost = (url: string) => {
@@ -67,7 +67,7 @@ export function answerPayload(text: string, guildId: string, u: { mode: AiMode; 
         : L(`📊 Server: ${u.usedPct ?? 0}% of today used`, `📊 السيرفر: استُخدم ${u.usedPct ?? 0}% من اليوم`);
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder().setCustomId(aiLeftId(u.mode, guildId)).setStyle(ButtonStyle.Secondary).setLabel(label),
-        new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(AI_FAQ_URL).setLabel(L("❓ FAQ", "❓ الأسئلة الشائعة")),
+        new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(AI_FAQ_URL).setLabel(L("FAQ", "الأسئلة الشائعة")).setEmoji("<:help:1578748739151994951>"),
     );
     return { content: cutForDiscord(safeForDiscord(text)), components: [row], allowedMentions: { parse: [] } };
 }

@@ -111,7 +111,7 @@ export default {
                 ...(member ? [{ name: L("Joined Server", "تاريخ الانضمام للسيرفر"), value: member.joinedAt ? `<t:${Math.floor(member.joinedAt.getTime() / 1000)}:R>` : L("Unknown", "غير معروف"), inline: true }] : []),
                 {
                     name: L("XP Levels", "مستويات الخبرة"),
-                    value: `${levelLine(n => L(`💬 Message level **${n}**`, `💬 مستوى الرسائل **${n}**`), messageLevel)}\n${levelLine(n => L(`🎙️ Voice level **${n}**`, `🎙️ مستوى الصوت **${n}**`), voiceLevel)}`,
+                    value: `${levelLine(n => L(`<:message:1578748878294089808> Message level **${n}**`, `<:message:1578748878294089808> مستوى الرسائل **${n}**`), messageLevel)}\n${levelLine(n => L(`🎙️ Voice level **${n}**`, `🎙️ مستوى الصوت **${n}**`), voiceLevel)}`,
                     inline: true,
                 },
                 { name: L("Total XP", "إجمالي الخبرة"), value: `${xpRecord.totalXP} · #${rank}`, inline: true },

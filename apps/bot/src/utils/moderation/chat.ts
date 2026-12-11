@@ -72,7 +72,7 @@ export const ChatUtils = {
         if (!("bulkDelete" in channel)) return null;
         try {
             const deleted = await channel.bulkDelete(Math.min(Math.max(1, amount), 100), true);
-            return L(`🧹 Deleted ${deleted.size} messages.`, `🧹 تم حذف ${deleted.size} رسالة.`);
+            return L(`<:recyclebin:1578748907452629022> Deleted ${deleted.size} messages.`, `<:recyclebin:1578748907452629022> تم حذف ${deleted.size} رسالة.`);
         } catch {
             return errorText(L("Couldn't delete messages. Messages older than 14 days can't be bulk deleted.", "ما قدرت أحذف الرسائل. الرسائل الأقدم من 14 يوم ما تنحذف دفعة وحدة."));
         }

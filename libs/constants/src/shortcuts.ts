@@ -24,13 +24,13 @@ export const SHORTCUT_DELETE_MODE_LABELS = bilingual<Record<ShortcutDeleteMode, 
 
 /** Compact form for `/shortcut list`. */
 export const SHORTCUT_DELETE_MODE_SHORT = bilingual<Record<ShortcutDeleteMode, string>>({
-    both: "🧹 trigger + reply",
-    output: "🧽 reply only",
-    none: "📌 nothing",
+    both: "<:recyclebin:1578748907452629022> trigger + reply",
+    output: "<:delete:1578748697620123719> reply only",
+    none: "<:bookmark:1578748685485998160> nothing",
 }, {
-    both: "🧹 الاختصار + الرد",
-    output: "🧽 الرد فقط",
-    none: "📌 لا شيء",
+    both: "<:recyclebin:1578748907452629022> الاختصار + الرد",
+    output: "<:delete:1578748697620123719> الرد فقط",
+    none: "<:bookmark:1578748685485998160> لا شيء",
 });
 
 /** How long a deletable shortcut message stays visible before it is removed. */

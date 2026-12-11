@@ -26,7 +26,7 @@ const CATEGORY_AR: Record<string, string> = {
 export const HELP = bilingual({
     ...HELP_FIXED,
     categoryLabel: (category: string) => category,
-    overviewSelectLabel: "🏠 Overview",
+    overviewSelectLabel: "Overview",
     selectPlaceholder: "📂 Pick a command category…",
     title: (botName: string) => `<:document:1578748701407584460> ${botName}: commands`,
     categoryTitle: (botName: string, category: string) => `<:document:1578748701407584460> ${botName}: ${category}`,
@@ -67,7 +67,7 @@ export const HELP = bilingual({
 }, {
     ...HELP_FIXED,
     categoryLabel: (category: string) => CATEGORY_AR[category] ?? category,
-    overviewSelectLabel: "🏠 نظرة عامة",
+    overviewSelectLabel: "نظرة عامة",
     selectPlaceholder: "📂 اختر قسم الأوامر…",
     title: (botName: string) => `<:document:1578748701407584460> ${botName}: الأوامر`,
     categoryTitle: (botName: string, category: string) => `<:document:1578748701407584460> ${botName}: ${category}`,
@@ -109,7 +109,7 @@ export const HELP_CATEGORY_EMOJI: Record<string, string> = {
     Streak: "🔥",
     Economy: "🪙",
     Activity: "<:message:1578748878294089808>",
-    Profile: "🪪",
+    Profile: "<:userdocument:1578749089720573992>",
     Leaderboard: "🏆",
     Leveling: "📈",
     Moderation: "<:shield:1578749034636648590>",

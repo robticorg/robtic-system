@@ -10,14 +10,14 @@ const SOURCE_LABEL = bilingual<Record<string, string>>({
     streak: "🔥 streak",
     voice: "🎙️ voice",
     admin: "<:configuration:1578748693060915270> admin",
-    conversion: "✨ converted",
+    conversion: "<:new:1578748885981995090> converted",
 }, {
     message: "<:message:1578748878294089808> الرسائل",
     combo: "<:replay:1578748909465903195> الكومبو",
     streak: "🔥 الستريك",
     voice: "🎙️ الصوت",
     admin: "<:configuration:1578748693060915270> الإدارة",
-    conversion: "✨ تحويل",
+    conversion: "<:new:1578748885981995090> تحويل",
 });
 
 export const history: FeatureSubcommandHandler = async (interaction, _client) => {

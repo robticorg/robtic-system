@@ -186,7 +186,7 @@ function arabicRules(): ContainerBuilder {
 
 export default {
     key: "rules",
-    name: "📜 Terms of Service & Server Rules",
+    name: "<:document:1578748701407584460> Terms of Service & Server Rules",
     description: `
     **Hello and welcome to our community.**
 

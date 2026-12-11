@@ -59,7 +59,7 @@ export default {
         await interaction.editReply({
             embeds: [
                 new EmbedBuilder()
-                    .setTitle(L("👢 Member kicked", "👢 تم طرد عضو"))
+                    .setTitle(L("<:userremove:1578741536047374497> Member kicked", "<:userremove:1578741536047374497> تم طرد عضو"))
                     .setColor(COLORS.moderation)
                     .addFields(
                         { name: L("Target", "المستهدف"), value: `<@${target.id}> (${target.id})` },
