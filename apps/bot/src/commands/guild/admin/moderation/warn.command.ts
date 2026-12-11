@@ -5,6 +5,7 @@ import {
     EmbedBuilder,
     MessageFlags,
     type GuildMember,
+    PermissionFlagsBits,
 } from "discord.js";
 import type { BotClient } from "@core/bot-client";
 import { COLORS, MEMBER_PUNISHMENTS } from "@constants";
@@ -120,7 +121,7 @@ export default {
                 .addStringOption(opt => opt.setName("reason").setDescription("Why it's removed (optional)").setRequired(false).setMaxLength(400))
         ),
 
-    requiredPermission: 20,
+    permission: PermissionFlagsBits.ModerateMembers,
 
     async run(interaction: ChatInputCommandInteraction, client: BotClient) {
         const guild = interaction.guild;

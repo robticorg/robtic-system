@@ -4,7 +4,7 @@ import type { ComponentHandler } from "@typings/command";
 import { COLORS } from "@constants";
 import { ReasonRepository } from "@database/repositories";
 import { L, errorText } from "@utils";
-import { getMemberLevel } from "@bot/utils/access";
+import { isSeniorModerator } from "@bot/utils/access";
 import { executeWarn, punishBlocker } from "@bot/commands/guild/admin/moderation/warn.command";
 import { executeMute, MUTE_MAX_HOURS } from "@bot/commands/guild/admin/moderation/mute.command";
 import { executeBan, JAIL_MAX_DAYS } from "@bot/commands/guild/admin/moderation/jail.command";
@@ -54,6 +54,7 @@ export const punishModalHandler: ComponentHandler<ModalSubmitInteraction> = {
             const length = parseJailLength(lengthText);
             if (!length) return void await refuse(L(`The length must be "perm" or 1 to ${JAIL_MAX_DAYS} days.`, `المدة لازم تكون "perm" أو "دائم"، أو من 1 إلى ${JAIL_MAX_DAYS} يوم.`));
             jail = length.permanent ? { permanent: true, days: 0 } : { permanent: false, days: length.days };
+            if (targetMember && !(jail.permanent ? targetMember.manageable : targetMember.moderatable)) return void await refuse(L("I can't jail that member: they're an admin or ranked above me.", "ما أقدر أسجن هذا العضو: هو أدمن أو رتبته فوق رتبتي."));
         }
 
         await interaction.deferReply();
@@ -68,8 +69,8 @@ export const punishModalHandler: ComponentHandler<ModalSubmitInteraction> = {
             await postProof(client, guildId, { type, targetId, moderatorId: interaction.user.id, note: getOptionalText(interaction.fields, "note"), attachmentUrl: proofUrl });
         }
 
-        // Junior moderators (score 20 and below) ask a senior instead of punishing directly.
-        if ((await getMemberLevel(modMember)).score <= 20) {
+        // Anyone who isn't a senior moderator (operator or bot-admin role) asks one instead of punishing directly.
+        if (!(await isSeniorModerator(modMember))) {
             const extra = type === "mute" ? String(muteHours) : type === "ban" ? (jail.permanent ? "perm" : String(jail.days)) : undefined;
             const sent = await requestApproval({
                 guildId, client, type, targetId, reasonKey, reasonLabel: reason,

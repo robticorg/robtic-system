@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder, MessageFlags } from "discord.js";
+import { SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder, MessageFlags, PermissionFlagsBits } from "discord.js";
 import type { BotClient } from "@core/bot-client";
 import { COLORS } from "@constants";
 import { PunishmentRepository } from "@database/repositories";
@@ -13,7 +13,7 @@ export default {
         .setDescription("See a member's warnings")
         .addUserOption(opt => opt.setName("target").setDescription("The member").setRequired(true)),
 
-    requiredPermission: 20,
+    permission: PermissionFlagsBits.ModerateMembers,
 
     async run(interaction: ChatInputCommandInteraction, _client: BotClient) {
         const guild = interaction.guild;

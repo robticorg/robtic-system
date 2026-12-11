@@ -21,7 +21,6 @@ export default {
     data: new SlashCommandBuilder()
         .setName("unban")
         .setDescription("Lift a ban")
-        .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
         .addStringOption(opt =>
             opt.setName("user").setDescription("The banned user's id").setRequired(true)
         )
@@ -29,7 +28,7 @@ export default {
             opt.setName("reason").setDescription("Why the ban is being lifted").setRequired(false).setMaxLength(400)
         ),
 
-    requiredPermission: 60,
+    permission: PermissionFlagsBits.BanMembers,
 
     async run(interaction: ChatInputCommandInteraction, _client: BotClient) {
         const guild = interaction.guild;

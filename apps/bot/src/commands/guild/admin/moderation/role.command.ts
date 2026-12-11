@@ -28,7 +28,6 @@ export default {
     data: new SlashCommandBuilder()
         .setName("role")
         .setDescription("Give or take a role")
-        .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
         .addSubcommand(sub =>
             sub.setName("give")
                 .setDescription("Give a role to a member")
@@ -53,7 +52,7 @@ export default {
                 .addRoleOption(opt => opt.setName("without").setDescription("Optional: only members who don't have this role").setRequired(false))
         ),
 
-    requiredPermission: 60,
+    permission: PermissionFlagsBits.ManageRoles,
 
     async run(interaction: ChatInputCommandInteraction, _client: BotClient) {
         const guild = interaction.guild;

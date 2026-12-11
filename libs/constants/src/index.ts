@@ -21,7 +21,6 @@ export * from "./regex";
 export * from "./invites";
 export * from "./partner";
 export * from "./music";
-export * from "./staff-tiers";
 export * from "./streak";
 export * from "./time";
 export * from "./top";

@@ -7,10 +7,9 @@ import {
     SuperUserRepository,
     CommandAccessRepository,
     ShortcutRepository,
-    StaffTierRepository,
 } from "@database/repositories";
 import { listFeatureManifests, isFeatureEnabled } from "@core/features";
-import { commandGate, getMemberLevel, isGuildOperator, hasGuildBotAdmin } from "@bot/utils/access";
+import { commandGate, hasCommandPermission, isGuildOperator, hasGuildBotAdmin } from "@bot/utils/access";
 import { isChatInputCommand } from "./command-usage";
 
 export interface HelpContext {
@@ -63,24 +62,17 @@ export async function buildHelpContext(
     }
 
     const isOperator = member ? isGuildOperator(member) : false;
-    const score = member ? (await getMemberLevel(member)).score : 0;
     const isBotAdmin = member ? await hasGuildBotAdmin(member) : false;
 
-    const tiers = guildId ? await StaffTierRepository.getCached(guildId) : [];
     const grantedCommands = new Set<string>();
     if (member) {
         for (const grant of grants) {
-            const byRole = grant.allowedRoleIds.some(id => member.roles.cache.has(id));
-            const byTier = grant.allowedCategoryKeys.length
-                ? tiers.some(tier =>
-                    grant.allowedCategoryKeys.includes(tier.key) && tier.roleIds.some(id => member.roles.cache.has(id)))
-                : false;
-            if (byRole || byTier) grantedCommands.add(grant.commandName);
+            if (grant.allowedRoleIds.some(id => member.roles.cache.has(id))) grantedCommands.add(grant.commandName);
         }
     }
 
     const canRun = (command: CommandConfig): boolean => {
-        const gate = commandGate(command, { superUser: isSuperUser, operator: isOperator, granted: grantedCommands.has((command.data as { name: string }).name), score });
+        const gate = commandGate(command, { superUser: isSuperUser, operator: isOperator, granted: grantedCommands.has((command.data as { name: string }).name), hasPermission: hasCommandPermission(member ?? null, command) });
         return gate === "ok" || (gate === "botAdmin" && isBotAdmin);
     };
 

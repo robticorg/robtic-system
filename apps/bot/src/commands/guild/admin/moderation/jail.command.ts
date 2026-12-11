@@ -6,6 +6,7 @@ import {
     MessageFlags,
     type GuildMember,
     type TextChannel,
+    PermissionFlagsBits,
 } from "discord.js";
 import type { BotClient } from "@core/bot-client";
 import { COLORS, MEMBER_PUNISHMENTS } from "@constants";
@@ -139,7 +140,7 @@ export default {
                 .addUserOption(opt => opt.setName("target").setDescription("The user to check").setRequired(true))
         ),
 
-    requiredPermission: 60,
+    permission: PermissionFlagsBits.ModerateMembers,
 
     async run(interaction: ChatInputCommandInteraction, client: BotClient) {
         const guild = interaction.guild;
@@ -164,6 +165,7 @@ export default {
             }
             const blocked = punishBlocker(modMember, member, target.bot);
             if (blocked) return void await refuse(blocked);
+            if (member && !(permanent ? member.manageable : member.moderatable)) return void await refuse(L("I can't jail that member: they're an admin or ranked above me.", "ما أقدر أسجن هذا العضو: هو أدمن أو رتبته فوق رتبتي."));
 
             if (await needsProof(modMember)) {
                 if ((interaction as { isPrefix?: boolean }).isPrefix) {

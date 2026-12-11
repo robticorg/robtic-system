@@ -21,11 +21,10 @@ export default {
     data: new SlashCommandBuilder()
         .setName("kick")
         .setDescription("Kick a member from the server")
-        .setDefaultMemberPermissions(PermissionFlagsBits.KickMembers)
         .addUserOption(opt => opt.setName("target").setDescription("Member to kick").setRequired(true))
         .addStringOption(opt => opt.setName("reason").setDescription("Why they are being kicked").setRequired(false).setMaxLength(400)),
 
-    requiredPermission: 60,
+    permission: PermissionFlagsBits.KickMembers,
 
     async run(interaction: ChatInputCommandInteraction, client: BotClient) {
         const guild = interaction.guild;

@@ -2,7 +2,8 @@ import type { GuildMember, GuildTextBasedChannel, Message } from "discord.js";
 import { ChatUtils } from "@bot/utils/moderation/chat";
 import { hasModerationAccess } from "@bot/utils/access";
 import { scheduleShortcutCleanup } from "@bot/utils/prefix";
-import { STAFF_TIER_THRESHOLDS, type ShortcutDeleteMode } from "@constants";
+import type { ShortcutDeleteMode } from "@constants";
+import { channelToolPermission } from "@bot/commands/guild/admin/moderation/channel-tool";
 import { Logger } from "@logger";
 import { attribution } from "@bot/features/audit-log/attribution";
 import { parseChatUtilArgs, type ChatUtilArgs, type ChatUtilKey } from "./parse-chat-util-args";
@@ -36,7 +37,7 @@ export async function runChatUtilShortcut(
     const parsed = await parseChatUtilArgs(key, args, invokedIn, message.guild!);
     if (!parsed) return false;
 
-    if (!(await hasModerationAccess(member, key, STAFF_TIER_THRESHOLDS.staff))) return false;
+    if (!(await hasModerationAccess(member, key, channelToolPermission(key)))) return false;
 
     try {
         // The bot does the purge; the log credits the member (Discord's audit entry names the bot).
