@@ -10,6 +10,7 @@ export { XPSettings, type IXPSettings } from "./XPSettings";
 export { ActivityLog, type IActivityLog, type ActivityLogType } from "./ActivityLog";
 export { ServerConfig, type IServerConfig } from "./ServerConfig";
 export { Shortcut, type IShortcutDoc } from "./Shortcut";
+export { SettingsChange, type ISettingsChange } from "./SettingsChange";
 export { AutoReply, type IAutoReplyDoc, type IAutoReplyVariant, type IAutoReplyAttachment, type AutoReplyMatchMode } from "./AutoReply";
 export { Streak, type IStreak } from "./Streak";
 export { StreakSettings, type IStreakSettings } from "./StreakSettings";

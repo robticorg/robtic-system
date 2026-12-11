@@ -1,20 +1,17 @@
 # Shortcuts
 
 A shortcut maps a plain chat message to a command, so staff can type `red @user spam` instead of
-`!warn @user spam`. Manage them with `/shortcut add | remove | list`.
+`!warn add @user spam`. Shortcuts are made on the dashboard (Commands → a command → Shortcuts) and stored
+one row each in the `shortcuts` collection.
 
 A target is a **whole command path**, not just a command name — `points balance`, `warn add`,
-`partner channel`. Autocomplete on `/shortcut add` lists every runnable path, and a bare
-name that needs a subcommand is rejected rather than stored to fail later.
+`role give`. A command built from subcommands lists each subcommand on the dashboard with its own
+shortcuts, because the command alone (`role`) is not runnable. Rows saved before that, naming the bare
+command, still run: the member then has to type the subcommand after the trigger.
 
-```
-/shortcut add command:"points balance" trigger:c
-!shortcut add "points balance" c
-```
-
-The quotes matter in the prefix form: positional arguments are split on spaces, so a target made of
-two words has to be quoted or `balance` would be read as the trigger. Single, double and smart
-quotes all work.
+**Changes apply within ~3 seconds.** The bot caches each server's shortcuts for a minute; the dashboard
+stamps `settingschanges` (`section: "shortcuts"`) on every save, and `watch-shortcut-changes.ts` checks the
+new stamps every 3 seconds and drops that server's cache.
 
 Typing `c` now runs `?points balance`. So does `?c` — a trigger is matched bare and with the guild
 prefix in front, because people who learned the bot through `?points balance` type the prefix out of
@@ -31,7 +28,7 @@ Two things can sit behind a trigger:
 
 ## Cleanup
 
-`/shortcut add` requires a `delete` choice, deciding what disappears a few seconds after the
+Each shortcut has a clean-up choice, deciding what disappears a few seconds after the
 shortcut runs:
 
 | Mode | Deletes | Use it for |
@@ -39,9 +36,6 @@ shortcut runs:
 | `both` | The trigger message and the bot's reply | Channel utilities — after `!lock` neither message is worth keeping, and the trigger just makes the channel look like a command log |
 | `output` | Only the bot's reply | Shortcuts whose reply is noise but whose invocation should stay visible |
 | `none` | Nothing | Moderation actions — a ban with no trace of who asked for it is a worse channel than a noisy one |
-
-Re-running `/shortcut add` with the same trigger updates the existing shortcut, so this is also how
-you change a mode.
 
 Shortcuts created before this setting existed fall back to a per-command default: `both` for the
 channel utilities, `none` for everything else.
